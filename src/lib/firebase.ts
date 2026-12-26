@@ -1,9 +1,14 @@
 import { getApp, getApps, initializeApp } from 'firebase/app'
+import {
+  initializeAppCheck,
+  ReCaptchaEnterpriseProvider,
+  ReCaptchaV3Provider,
+} from 'firebase/app-check'
 import { getAuth } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
 
 // Public Firebase web app configuration (project: fir-testing-1abed).
-// Values can be overridden via VITE_FIREBASE_* environment variables in .env.
+// Values can be overridden via VITE_FIREBASE_* environment variables in .env / Vercel.
 // Never place service account keys or private server secrets in this file.
 export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyA5Kv1GtycojYXm985g9Cwo8wwGVurBZDw',
@@ -25,6 +30,25 @@ export const isFirebaseConfigured = Boolean(
 
 // Guard against duplicate initialization during Vite HMR reloads.
 export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig)
+
+// Initialize Firebase App Check automatically when a public reCAPTCHA site key
+// is provided via Vercel/local env vars (required if App Check Enforcement is ON).
+const recaptchaEnterpriseKey = import.meta.env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY
+const recaptchaV3Key = import.meta.env.VITE_RECAPTCHA_V3_SITE_KEY
+const appCheckGlobal = globalThis as typeof globalThis & { __MASON_APP_CHECK_INIT__?: boolean }
+if (typeof window !== 'undefined' && !appCheckGlobal.__MASON_APP_CHECK_INIT__ && (recaptchaEnterpriseKey || recaptchaV3Key)) {
+  if (import.meta.env.DEV) {
+    ;(self as typeof self & { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean }).FIREBASE_APPCHECK_DEBUG_TOKEN = true
+  }
+  initializeAppCheck(app, {
+    provider: recaptchaEnterpriseKey
+      ? new ReCaptchaEnterpriseProvider(recaptchaEnterpriseKey)
+      : new ReCaptchaV3Provider(recaptchaV3Key),
+    isTokenAutoRefreshEnabled: true,
+  })
+  appCheckGlobal.__MASON_APP_CHECK_INIT__ = true
+}
+
 export const auth = getAuth(app)
 export const db = getFirestore(app)
 
@@ -63,6 +87,11 @@ export function getFirebaseErrorMessage(error: unknown, hi: boolean): string {
       return hi
         ? 'यह डोमेन Firebase Authorized Domains में नहीं जुड़ा है। कृपया Authentication → Settings → Authorized domains में इसे जोड़ें।'
         : 'This domain is not listed under Firebase Console → Authentication → Settings → Authorized domains.'
+    case 'auth/firebase-app-check-token-is-invalid.':
+    case 'auth/firebase-app-check-token-is-invalid':
+      return hi
+        ? 'Firebase App Check अवरोधित कर रहा है: Firebase Console → App Check → APIs में Authentication को Unenforce करें, या Vercel में VITE_RECAPTCHA_ENTERPRISE_SITE_KEY / VITE_RECAPTCHA_V3_SITE_KEY जोड़कर redeploy करें।'
+        : 'Blocked by Firebase App Check: unenforce Authentication under Firebase Console → App Check → APIs, or add VITE_RECAPTCHA_ENTERPRISE_SITE_KEY / VITE_RECAPTCHA_V3_SITE_KEY in Vercel and redeploy.'
     case 'auth/too-many-requests':
       return hi
         ? 'बहुत अधिक प्रयास हो गए हैं। कृपया थोड़ी देर बाद फिर कोशिश करें।'
