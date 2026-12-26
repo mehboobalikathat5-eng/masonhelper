@@ -31,10 +31,14 @@ export const isFirebaseConfigured = Boolean(
 // Guard against duplicate initialization during Vite HMR reloads.
 export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig)
 
-// Initialize Firebase App Check automatically when a public reCAPTCHA site key
-// is provided via Vercel/local env vars (required if App Check Enforcement is ON).
-const recaptchaEnterpriseKey = import.meta.env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY
+// Initialize Firebase App Check automatically using the public Google Cloud
+// Fraud Defense (reCAPTCHA Enterprise) site key for fir-testing-1abed.
+// Can be overridden via VITE_RECAPTCHA_ENTERPRISE_SITE_KEY or VITE_RECAPTCHA_V3_SITE_KEY.
+const DEFAULT_RECAPTCHA_ENTERPRISE_SITE_KEY = '6Lc_T1EuAAAAAAY0KqbXw8wfrEQFN1Tc37cDdEN1'
 const recaptchaV3Key = import.meta.env.VITE_RECAPTCHA_V3_SITE_KEY
+const recaptchaEnterpriseKey =
+  import.meta.env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY ||
+  (!recaptchaV3Key ? DEFAULT_RECAPTCHA_ENTERPRISE_SITE_KEY : '')
 const appCheckGlobal = globalThis as typeof globalThis & { __MASON_APP_CHECK_INIT__?: boolean }
 if (typeof window !== 'undefined' && !appCheckGlobal.__MASON_APP_CHECK_INIT__ && (recaptchaEnterpriseKey || recaptchaV3Key)) {
   if (import.meta.env.DEV) {
