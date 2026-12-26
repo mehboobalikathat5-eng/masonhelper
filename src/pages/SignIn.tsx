@@ -259,6 +259,9 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
+                <Button asChild className="min-h-11">
+                  <Link to="/edit-profile">{hi ? 'प्रोफ़ाइल जानकारी जोड़ें / बदलें' : 'Add / Edit details'}</Link>
+                </Button>
                 <Button asChild variant="outline" className="min-h-11">
                   <Link to={`/profile/${currentUser.uid}`}>{hi ? 'मेरी प्रोफ़ाइल' : 'My profile'}</Link>
                 </Button>

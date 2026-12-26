@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
+import { onAuthStateChanged, type User } from 'firebase/auth'
 import { doc, getDoc } from 'firebase/firestore'
 import { useSiteLanguage } from '@/App'
-import { ArrowLeft, Camera, Check, LockKeyhole, Phone, Share2, Star } from 'lucide-react'
+import { ArrowLeft, Camera, Check, LockKeyhole, Pencil, Phone, Share2, Star } from 'lucide-react'
 import { Brand } from '@/components/Brand'
 import { Button } from '@/components/ui/button'
-import { db, getFirebaseErrorMessage } from '@/lib/firebase'
+import { auth, db, getFirebaseErrorMessage } from '@/lib/firebase'
 import { getTradeLabel, type PublicWorkerProfile } from '@/lib/workers'
 
 type DemoWorker = { name: string; trade: 'Mason' | 'Helper' | 'Contractor'; state: string; district: string; panchayatSamiti: string; gramPanchayat: string }
@@ -20,6 +21,7 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
   const hi = language === 'hi'
   const { username = '' } = useParams()
   const demoWorker = demoWorkers[username]
+  const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [liveWorker, setLiveWorker] = useState<PublicWorkerProfile | null>(null)
   const [loading, setLoading] = useState(!demoWorker && Boolean(username))
   const [loadError, setLoadError] = useState('')
@@ -30,6 +32,12 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
   const { setLanguage } = useSiteLanguage()
   const [photos, setPhotos] = useState<string[]>([])
   const fileInput = useRef<HTMLInputElement>(null)
+  const isOwnProfile = Boolean(currentUser && username && currentUser.uid === username)
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, setCurrentUser)
+    return unsubscribe
+  }, [])
 
   useEffect(() => {
     if (demoWorker || !username) {
@@ -125,10 +133,42 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
     </header>
     <main id="main-content" className="mx-auto w-full min-w-0 max-w-content overflow-x-clip px-gutter py-8 sm:py-12">
       <h1 id="page-title" className={isNotFound || loading ? 'text-center text-4xl' : 'sr-only'}>
-        {loading ? (hi ? 'प्रोफ़ाइल लोड हो रही है…' : 'Loading profile…') : isNotFound ? (hi ? 'प्रोफ़ाइल नहीं मिली' : 'Profile not found') : `${worker?.name} — ${worker?.tradeLabel}`}
+        {loading
+          ? (hi ? 'प्रोफ़ाइल लोड हो रही है…' : 'Loading profile…')
+          : isNotFound
+            ? (isOwnProfile
+                ? (hi ? 'अपनी कारीगर प्रोफ़ाइल पूरी करें' : 'Complete your worker profile')
+                : (hi ? 'प्रोफ़ाइल नहीं मिली' : 'Profile not found'))
+            : `${worker?.name} — ${worker?.tradeLabel}`}
       </h1>
       {loading ? <section className="grid min-h-72 place-items-center text-center"><p className="text-muted-foreground">{hi ? 'Firebase से प्रोफ़ाइल लोड की जा रही है…' : 'Loading profile from Firebase…'}</p></section>
-      : isNotFound ? <section className="grid min-h-48 place-items-center text-center"><div><p className="mt-3 max-w-md text-muted-foreground">{loadError || (hi ? 'यह प्रोफ़ाइल नाम उपलब्ध नहीं है।' : 'That profile name is not available.')}</p><Button asChild className="mt-6 min-h-11"><Link to="/">{hi ? 'खोज पर लौटें' : 'Back to search'}</Link></Button></div></section> : worker && <>
+      : isNotFound ? (
+        <section className="grid min-h-56 place-items-center text-center">
+          <div className="max-w-md">
+            <p className="mt-3 text-muted-foreground">
+              {loadError ||
+                (isOwnProfile
+                  ? (hi
+                      ? 'आपका खाता लॉगिन है, लेकिन आपकी कारीगर जानकारी अभी Cloud Firestore में सेव नहीं हुई है। नीचे क्लिक करके अपना नाम, काम और क्षेत्र जोड़ें।'
+                      : 'Your account is signed in, but your worker details are not saved in Cloud Firestore yet. Click below to add your name, trade and area.')
+                  : (hi ? 'यह प्रोफ़ाइल नाम उपलब्ध नहीं है।' : 'That profile name is not available.'))}
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              {isOwnProfile && (
+                <Button asChild className="min-h-11">
+                  <Link to="/edit-profile">
+                    <Pencil className="mr-2 size-4" aria-hidden="true" />
+                    {hi ? 'प्रोफ़ाइल जानकारी जोड़ें' : 'Add Profile Details'}
+                  </Link>
+                </Button>
+              )}
+              <Button asChild variant={isOwnProfile ? 'outline' : 'default'} className="min-h-11">
+                <Link to="/">{hi ? 'खोज पर लौटें' : 'Back to search'}</Link>
+              </Button>
+            </div>
+          </div>
+        </section>
+      ) : worker && <>
         {username === 'ravi-kumar' ? <div className="mb-8 rounded-panel border border-[var(--profile-gold)] bg-[var(--profile-gold-soft)] p-5 shadow-raised sm:p-7">
           <div className="mb-3 flex justify-end"><Button type="button" variant="outline" className="min-h-11" onClick={shareProfile}><Share2 className="mr-2 size-4" aria-hidden="true" />{hi ? 'प्रोफ़ाइल शेयर करें' : 'Share profile'}</Button></div>
           <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
@@ -151,7 +191,18 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
         </div> : null}
         <section className="grid min-w-0 gap-8 md:grid-cols-[minmax(0,1fr)_minmax(18rem,0.72fr)] md:items-end">
           <div className="relative min-w-0 overflow-hidden rounded-panel bg-foreground text-primary-foreground"><img src="/images/hero-brickwork.webp" alt={hi ? 'ईंट की दीवार बनाते राजमिस्त्री' : 'Mason building a brick wall'} width="1200" height="800" className="h-64 w-full object-cover md:h-[27rem]" /><div className="absolute inset-0 bg-gradient-to-t from-foreground/75 via-transparent to-transparent" /><div className="absolute inset-x-0 bottom-0 p-5 sm:p-8"><h2 className="font-display text-5xl font-bold leading-tight text-primary-foreground sm:text-6xl">{worker.name}</h2><p className="mt-1 font-label text-xl font-semibold">{worker.tradeLabel}</p></div></div>
-          <div className="min-w-0 pb-2"><p className="text-sm leading-relaxed text-muted-foreground">{worker.isDemo ? (hi ? 'कारीगर की नमूना प्रोफ़ाइल' : 'Sample worker profile') : (hi ? 'Firebase से लोड की गई कारीगर प्रोफ़ाइल' : 'Worker profile loaded from Firebase')}</p>
+          <div className="min-w-0 pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm leading-relaxed text-muted-foreground">{worker.isDemo ? (hi ? 'कारीगर की नमूना प्रोफ़ाइल' : 'Sample worker profile') : (hi ? 'Firebase से लोड की गई कारीगर प्रोफ़ाइल' : 'Worker profile loaded from Firebase')}</p>
+              {!worker.isDemo && isOwnProfile && (
+                <Button asChild variant="outline" className="min-h-11">
+                  <Link to="/edit-profile">
+                    <Pencil className="mr-2 size-4" aria-hidden="true" />
+                    {hi ? 'प्रोफ़ाइल बदलें' : 'Edit profile'}
+                  </Link>
+                </Button>
+              )}
+            </div>
             <dl className="mt-5 grid grid-cols-1 gap-3 rounded-panel border border-[var(--profile-gold)] bg-[var(--profile-gold-soft)] p-4 sm:grid-cols-2">
               {[
                 [hi ? 'काम का प्रकार' : 'Work type', worker.tradeLabel],
@@ -179,7 +230,14 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
 
     </main>
       <footer className="mx-auto w-full min-w-0 max-w-content px-gutter pb-8" aria-label={hi ? 'प्रोफ़ाइल जानकारी और सेवा की सीमाएँ' : 'Profile info and service limits'}>
-      <p className="flex min-w-0 items-start gap-2 rounded-md border border-border p-4 text-sm leading-relaxed text-muted-foreground"><LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{worker && !worker.isDemo ? (hi ? 'यह प्रोफ़ाइल Cloud Firestore से लोड हुई है। निजी फ़ोन नंबर/ईमेल सुरक्षा नियमों से सुरक्षित हैं। भुगतान, फोटो स्टोरेज और SMS OTP अभी सेटअप होने बाकी हैं।' : 'This profile is loaded from Cloud Firestore. Private phone/email fields are protected by security rules. Payments, photo storage and SMS OTP are not enabled yet.') : (hi ? 'यह नमूना प्रोफ़ाइल है। असली कारीगर प्रोफ़ाइल पंजीकरण के बाद Cloud Firestore से लोड होती हैं। भुगतान, फोटो स्टोरेज और SMS OTP अभी चालू नहीं हैं।' : 'This is a sample profile. Real worker profiles load from Cloud Firestore after registration. Payments, photo storage and SMS OTP are not enabled yet.')}</p>
+      <p className="flex min-w-0 items-start gap-2 rounded-md border border-border p-4 text-sm leading-relaxed text-muted-foreground">
+        <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        {worker && !worker.isDemo
+          ? (hi ? 'यह प्रोफ़ाइल Cloud Firestore से लोड हुई है। निजी फ़ोन नंबर/ईमेल सुरक्षा नियमों से सुरक्षित हैं। भुगतान, फोटो स्टोरेज और SMS OTP अभी सेटअप होने बाकी हैं।' : 'This profile is loaded from Cloud Firestore. Private phone/email fields are protected by security rules. Payments, photo storage and SMS OTP are not enabled yet.')
+          : worker?.isDemo
+            ? (hi ? 'यह नमूना प्रोफ़ाइल है। असली कारीगर प्रोफ़ाइल पंजीकरण के बाद Cloud Firestore से लोड होती हैं।' : 'This is a sample profile. Real worker profiles load from Cloud Firestore after registration.')
+            : (hi ? 'असली कारीगर प्रोफ़ाइल Cloud Firestore से लोड होती हैं। लॉगिन करने के बाद आप अपनी जानकारी /edit-profile से जोड़ या बदल सकते हैं।' : 'Real worker profiles load from Cloud Firestore. After signing in, you can add or update your details at /edit-profile.')}
+      </p>
       </footer>
   </div>
 }
