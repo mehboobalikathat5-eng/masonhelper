@@ -37,6 +37,31 @@ export interface PrivateUserProfile {
   updatedAt?: Timestamp
 }
 
+export interface WorkerRating {
+  workerId: string
+  raterUid: string
+  rating: number
+  createdAt?: Timestamp
+  updatedAt?: Timestamp
+}
+
+export type BlueTickRequestStatus = 'pending' | 'approved' | 'rejected'
+
+export interface BlueTickRequest {
+  uid: string
+  workerName: string
+  trade: string
+  district: string
+  amountInr: number
+  paymentRef: string
+  status: BlueTickRequestStatus
+  adminNote?: string
+  reviewedBy?: string
+  reviewedAt?: Timestamp
+  createdAt?: Timestamp
+  updatedAt?: Timestamp
+}
+
 // Keep trade labels aligned between Home search and SignIn registration so
 // Firestore queries match reliably.
 export const TRADE_OPTIONS: ReadonlyArray<{ hi: string; en: string }> = [

@@ -1,15 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import {
   createUserWithEmailAndPassword,
+  GoogleAuthProvider,
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut,
   updateProfile,
   type User,
 } from 'firebase/auth'
-import { doc, serverTimestamp, writeBatch } from 'firebase/firestore'
+import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, LogOut } from 'lucide-react'
 import { Brand } from '@/components/Brand'
 import { Button } from '@/components/ui/button'
@@ -23,6 +25,7 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
   const { setLanguage } = useSiteLanguage()
   const hi = language === 'hi'
   const location = useLocation()
+  const navigate = useNavigate()
   const [mode, setMode] = useState<'register' | 'login'>(() => new URLSearchParams(location.search).get('mode') === 'login' ? 'login' : 'register')
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -212,6 +215,29 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
     }
   }
 
+  async function handleGoogleSignIn() {
+    setNotice('')
+    setSubmitting(true)
+    try {
+      const provider = new GoogleAuthProvider()
+      provider.setCustomParameters({ prompt: 'select_account' })
+      const result = await signInWithPopup(auth, provider)
+      const user = result.user
+      const userSnap = await getDoc(doc(db, 'users', user.uid))
+      if (!userSnap.exists()) {
+        navigate('/edit-profile')
+        return
+      }
+      setNoticeType('success')
+      setNotice(hi ? 'Google से सफलतापूर्वक लॉगिन हो गया।' : 'Signed in with Google successfully.')
+    } catch (error) {
+      setNoticeType('error')
+      setNotice(getFirebaseErrorMessage(error, hi))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const stateOptions = [
     ['आंध्र प्रदेश', 'Andhra Pradesh'], ['अरुणाचल प्रदेश', 'Arunachal Pradesh'], ['असम', 'Assam'], ['बिहार', 'Bihar'], ['छत्तीसगढ़', 'Chhattisgarh'], ['गोवा', 'Goa'], ['गुजरात', 'Gujarat'], ['हरियाणा', 'Haryana'], ['हिमाचल प्रदेश', 'Himachal Pradesh'], ['झारखंड', 'Jharkhand'], ['कर्नाटक', 'Karnataka'], ['केरल', 'Kerala'], ['मध्य प्रदेश', 'Madhya Pradesh'], ['महाराष्ट्र', 'Maharashtra'], ['मणिपुर', 'Manipur'], ['मेघालय', 'Meghalaya'], ['मिज़ोरम', 'Mizoram'], ['नागालैंड', 'Nagaland'], ['ओडिशा', 'Odisha'], ['पंजाब', 'Punjab'], ['राजस्थान', 'Rajasthan'], ['सिक्किम', 'Sikkim'], ['तमिलनाडु', 'Tamil Nadu'], ['तेलंगाना', 'Telangana'], ['त्रिपुरा', 'Tripura'], ['उत्तर प्रदेश', 'Uttar Pradesh'], ['उत्तराखंड', 'Uttarakhand'], ['पश्चिम बंगाल', 'West Bengal'],
   ]
@@ -335,8 +361,17 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
               ? <Button type="submit" disabled={submitting} className="mt-1 min-h-11 w-full">{submitting ? (hi ? 'पंजीकरण हो रहा है…' : 'Registering…') : (hi ? 'पंजीकरण करें' : 'Register')}</Button>
               : <Button type="submit" disabled={submitting} className="mt-1 min-h-11 w-full">{submitting ? (hi ? 'लॉगिन हो रहा है…' : 'Signing in…') : (hi ? 'लॉगिन' : 'Login')}</Button>}
           </form>
-           <div className="mt-6 border-t border-border pt-5">
-             <Button type="button" variant="outline" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setNotice(''); setSavedNotice('') }} className="min-h-11 w-full">{mode === 'login' ? (hi ? 'पंजीकरण करें' : 'Register') : (hi ? 'लॉगिन' : 'Login')}</Button>
+           <div className="mt-5 grid gap-3 border-t border-border pt-5">
+             <Button type="button" variant="outline" disabled={submitting} onClick={() => void handleGoogleSignIn()} className="min-h-11 w-full">
+               <svg aria-hidden="true" viewBox="0 0 24 24" className="mr-2 size-4 shrink-0">
+                 <path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.7-.2-2.5H12v4.7h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8Z" />
+                 <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.8-2.1-6.8-5H1.2v3.1A12 12 0 0 0 12 24Z" />
+                 <path fill="#FBBC05" d="M5.2 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.2a12 12 0 0 0 0 10.8l4-3.1Z" />
+                 <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.2 6.6l4 3.1c1-2.9 3.6-4.9 6.8-4.9Z" />
+               </svg>
+               {hi ? 'Google से जारी रखें' : 'Continue with Google'}
+             </Button>
+             <Button type="button" variant="outline" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setNotice(''); setSavedNotice('') }} className="min-h-11 w-full">{mode === 'login' ? (hi ? 'नया खाता पंजीकरण करें' : 'Register new account') : (hi ? 'पहले से खाता है? लॉगिन करें' : 'Already have an account? Login')}</Button>
            </div>
         </section>
       </div>

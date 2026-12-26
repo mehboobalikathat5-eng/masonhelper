@@ -96,6 +96,18 @@ export function getFirebaseErrorMessage(error: unknown, hi: boolean): string {
       return hi
         ? 'Firebase App Check अवरोधित कर रहा है: Firebase Console → App Check → APIs में Authentication को Unenforce करें, या Vercel में VITE_RECAPTCHA_ENTERPRISE_SITE_KEY / VITE_RECAPTCHA_V3_SITE_KEY जोड़कर redeploy करें।'
         : 'Blocked by Firebase App Check: unenforce Authentication under Firebase Console → App Check → APIs, or add VITE_RECAPTCHA_ENTERPRISE_SITE_KEY / VITE_RECAPTCHA_V3_SITE_KEY in Vercel and redeploy.'
+    case 'auth/popup-closed-by-user':
+      return hi
+        ? 'Google लॉगिन विंडो बंद कर दी गई। कृपया दोबारा कोशिश करें।'
+        : 'Google sign-in popup was closed. Please try again.'
+    case 'auth/popup-blocked':
+      return hi
+        ? 'ब्राउज़र ने Google लॉगिन पॉपअप रोक दिया। कृपया पॉपअप अनुमति दें और फिर कोशिश करें।'
+        : 'Your browser blocked the Google sign-in popup. Please allow popups and try again.'
+    case 'auth/account-exists-with-different-credential':
+      return hi
+        ? 'यह ईमेल दूसरे लॉगिन तरीके से जुड़ा है। कृपया ईमेल और पासवर्ड से लॉगिन करें।'
+        : 'This email is linked to a different sign-in method. Please sign in with email and password.'
     case 'auth/too-many-requests':
       return hi
         ? 'बहुत अधिक प्रयास हो गए हैं। कृपया थोड़ी देर बाद फिर कोशिश करें।'

@@ -9,9 +9,17 @@ service cloud.firestore {
     //
     // Firebase Project: fir-testing-1abed (Mason & Helper worker directory)
     //
+    // Collection: admins
+    // Document ID: {uid} (matches Firebase Auth request.auth.uid)
+    // Access: Users may only `get` their own admin flag; list/write denied.
+    // Admins are provisioned exclusively via Firebase Console or Admin SDK.
+    // Fields:
+    //   - active: bool (checked to be true for admin privileges)
+    //
     // Collection: users
     // Document ID: {uid} (matches Firebase Auth request.auth.uid)
-    // Access: Strictly private (owner-only read, create, update; delete denied)
+    // Access: Strictly private (owner read/create/update; admin read and
+    //   update ONLY blueTick + updatedAt; delete denied).
     // Contains PII isolated from the public directory.
     // Fields:
     //   - uid: string (required, immutable, must equal document ID & request.auth.uid)
@@ -29,13 +37,14 @@ service cloud.firestore {
     //   - panchayatSamiti: string (required, 1..80 chars)
     //   - gramPanchayat: string (required, 1..100 chars)
     //   - plan: string (required, 'free' on create; immutable by clients on update; 'free' | 'pro')
-    //   - blueTick: bool (required, false on create; immutable by clients on update)
+    //   - blueTick: bool (required, false on create; immutable by owner on update; updatable by admin)
     //   - createdAt: timestamp (required, must equal request.time on create; immutable on update)
     //   - updatedAt: timestamp (required, must equal request.time on create and update)
     //
     // Collection: workers
     // Document ID: {uid} (matches Firebase Auth request.auth.uid)
-    // Access: Public directory read (get/list), owner-only create/update; delete denied.
+    // Access: Public directory read (get/list), owner create/update; admin
+    //   update ONLY blueTick + updatedAt; delete denied.
     // No PII (email, phone, DOB, gender, or split name fields) permitted here.
     // Fields:
     //   - uid: string (required, immutable, must equal document ID & request.auth.uid)
@@ -46,9 +55,41 @@ service cloud.firestore {
     //   - district: string (required, 1..60 chars)
     //   - panchayatSamiti: string (required, 1..80 chars)
     //   - gramPanchayat: string (required, 1..100 chars)
-    //   - blueTick: bool (required, false on create; immutable by clients on update)
+    //   - blueTick: bool (required, false on create; immutable by owner on update; updatable by admin)
     //   - createdAt: timestamp (required, must equal request.time on create; immutable on update)
     //   - updatedAt: timestamp (required, must equal request.time on create and update)
+    //
+    // Subcollection: workers/{workerId}/ratings
+    // Document ID: {raterUid} (matches Firebase Auth request.auth.uid; self-rating denied)
+    // Access: Public read (anonymous aggregate); authenticated non-owner rater
+    //   create/update of their own document only; delete denied.
+    // No PII (names, emails, phone numbers) permitted here.
+    // Fields:
+    //   - workerId: string (required, immutable, must equal parent {workerId})
+    //   - raterUid: string (required, immutable, must equal {raterUid} & request.auth.uid)
+    //   - rating: int (required, 1..5 inclusive)
+    //   - createdAt: timestamp (required, must equal request.time on create; immutable on update)
+    //   - updatedAt: timestamp (required, must equal request.time on create and update)
+    //
+    // Collection: blueTickRequests
+    // Document ID: {uid} (matches Firebase Auth request.auth.uid)
+    // Access: Owner & admin read; owner create ('pending') and owner update
+    //   only while status is 'pending' or 'rejected' (resetting to 'pending');
+    //   admin update only review fields ('approved' | 'rejected'); delete denied.
+    // Fields (required on create):
+    //   - uid: string (required, immutable, must equal document ID & request.auth.uid)
+    //   - workerName: string (required, 1..120 chars)
+    //   - trade: string (required, 1..80 chars)
+    //   - district: string (required, 1..60 chars)
+    //   - amountInr: int (required, immutable, must equal 399)
+    //   - paymentRef: string (required, 6..80 chars)
+    //   - status: string (required, 'pending' on create/owner update; 'approved' | 'rejected' on admin update)
+    //   - createdAt: timestamp (required, must equal request.time on create; immutable on update)
+    //   - updatedAt: timestamp (required, must equal request.time on create and update)
+    // Optional admin review fields (not permitted on create or owner update):
+    //   - adminNote: string (optional, 0..300 chars)
+    //   - reviewedBy: string (optional, 1..128 chars; must equal admin request.auth.uid on review)
+    //   - reviewedAt: timestamp (optional, must equal request.time on review)
     //
     // All other paths are denied by default.
     //
@@ -64,6 +105,12 @@ service cloud.firestore {
 
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('active', false) == true;
     }
 
     function hasOnlyAllowedFields(data, fields) {
@@ -170,13 +217,89 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidRating(data, workerId, raterUid) {
+      let allowedFields = [
+        'workerId',
+        'raterUid',
+        'rating',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedFields)
+        && hasRequiredFields(data, allowedFields)
+        && data.workerId is string
+        && data.workerId == workerId
+        && data.raterUid is string
+        && data.raterUid == raterUid
+        && data.rating is int
+        && data.rating >= 1
+        && data.rating <= 5
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBlueTickRequest(data, uid) {
+      let requiredFields = [
+        'uid',
+        'workerName',
+        'trade',
+        'district',
+        'amountInr',
+        'paymentRef',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedFields = [
+        'uid',
+        'workerName',
+        'trade',
+        'district',
+        'amountInr',
+        'paymentRef',
+        'status',
+        'createdAt',
+        'updatedAt',
+        'adminNote',
+        'reviewedBy',
+        'reviewedAt'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedFields)
+        && hasRequiredFields(data, requiredFields)
+        && data.uid is string
+        && data.uid == uid
+        && isValidString(data.workerName, 1, 120)
+        && isValidString(data.trade, 1, 80)
+        && isValidString(data.district, 1, 60)
+        && data.amountInr is int
+        && data.amountInr == 399
+        && isValidString(data.paymentRef, 6, 80)
+        && data.status is string
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('adminNote' in data) || isValidString(data.adminNote, 0, 300))
+        && (!('reviewedBy' in data) || isValidString(data.reviewedBy, 1, 128))
+        && (!('reviewedAt' in data) || data.reviewedAt is timestamp);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
 
-    // Strictly private user profile containing PII. Owner-only read/create/update.
+    // Admin registry. Users may check only their own document via `get`.
+    // Listing and all client writes are denied (manage via Console / Admin SDK).
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    // Strictly private user profile containing PII.
+    // Owner read/create/update; admin read and update ONLY blueTick + updatedAt.
     match /users/{uid} {
-      allow read: if isOwner(uid);
+      allow read: if isOwner(uid) || isAdmin();
 
       allow create: if isOwner(uid)
         && isValidUserProfile(request.resource.data, uid)
@@ -185,20 +308,31 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
 
-      allow update: if isOwner(uid)
-        && isValidUserProfile(request.resource.data, uid)
-        && areImmutableFieldsUnchanged(['uid', 'plan', 'blueTick', 'createdAt'])
-        && request.resource.data.uid == resource.data.uid
-        && request.resource.data.plan == resource.data.plan
-        && request.resource.data.blueTick == resource.data.blueTick
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.updatedAt == request.time;
+      allow update: if isValidUserProfile(request.resource.data, uid)
+        && (
+          (
+            isOwner(uid)
+            && areImmutableFieldsUnchanged(['uid', 'plan', 'blueTick', 'createdAt'])
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.plan == resource.data.plan
+            && request.resource.data.blueTick == resource.data.blueTick
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.updatedAt == request.time
+          )
+          || (
+            isAdmin()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blueTick', 'updatedAt'])
+            && request.resource.data.blueTick is bool
+            && request.resource.data.updatedAt == request.time
+          )
+        );
 
       allow delete: if false;
     }
 
     // Public worker directory listing (strictly no PII allowed by schema).
     // Intentionally public read per application directory specification.
+    // Owner create/update; admin update ONLY blueTick + updatedAt.
     match /workers/{uid} {
       allow read: if true;
 
@@ -208,13 +342,112 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
 
-      allow update: if isOwner(uid)
-        && isValidWorkerProfile(request.resource.data, uid)
-        && areImmutableFieldsUnchanged(['uid', 'blueTick', 'createdAt'])
-        && request.resource.data.uid == resource.data.uid
-        && request.resource.data.blueTick == resource.data.blueTick
-        && request.resource.data.createdAt == resource.data.createdAt
+      allow update: if isValidWorkerProfile(request.resource.data, uid)
+        && (
+          (
+            isOwner(uid)
+            && areImmutableFieldsUnchanged(['uid', 'blueTick', 'createdAt'])
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.blueTick == resource.data.blueTick
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.updatedAt == request.time
+          )
+          || (
+            isAdmin()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blueTick', 'updatedAt'])
+            && request.resource.data.blueTick is bool
+            && request.resource.data.updatedAt == request.time
+          )
+        );
+
+      allow delete: if false;
+
+      // Anonymous public ratings aggregate subcollection (no PII allowed).
+      // Self-rating is prohibited; each authenticated user may maintain only their own doc.
+      match /ratings/{raterUid} {
+        allow read: if true;
+
+        allow create: if isAuthenticated()
+          && request.auth.uid == raterUid
+          && request.auth.uid != uid
+          && isValidRating(request.resource.data, uid, raterUid)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+
+        allow update: if isAuthenticated()
+          && request.auth.uid == raterUid
+          && request.auth.uid != uid
+          && isValidRating(request.resource.data, uid, raterUid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating', 'updatedAt'])
+          && request.resource.data.workerId == resource.data.workerId
+          && request.resource.data.raterUid == resource.data.raterUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 1
+          && request.resource.data.rating <= 5
+          && request.resource.data.updatedAt == request.time;
+
+        allow delete: if false;
+      }
+    }
+
+    // Manual ₹399 UPI blue-tick verification request workflow.
+    match /blueTickRequests/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+
+      allow create: if isOwner(uid)
+        && isValidBlueTickRequest(request.resource.data, uid)
+        && hasOnlyAllowedFields(request.resource.data, [
+          'uid',
+          'workerName',
+          'trade',
+          'district',
+          'amountInr',
+          'paymentRef',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
+
+      allow update: if isValidBlueTickRequest(request.resource.data, uid)
+        && (
+          (
+            isOwner(uid)
+            && resource.data.status in ['pending', 'rejected']
+            && request.resource.data.status == 'pending'
+            && request.resource.data.amountInr == 399
+            && areImmutableFieldsUnchanged(['uid', 'amountInr', 'createdAt', 'adminNote', 'reviewedBy', 'reviewedAt'])
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.updatedAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'workerName',
+              'trade',
+              'district',
+              'paymentRef',
+              'status',
+              'updatedAt'
+            ])
+          )
+          || (
+            isAdmin()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status',
+              'adminNote',
+              'reviewedBy',
+              'reviewedAt',
+              'updatedAt'
+            ])
+            && request.resource.data.status in ['approved', 'rejected']
+            && (!('adminNote' in request.resource.data) || isValidString(request.resource.data.adminNote, 0, 300))
+            && request.resource.data.reviewedBy == request.auth.uid
+            && request.resource.data.reviewedAt == request.time
+            && request.resource.data.updatedAt == request.time
+          )
+        );
 
       allow delete: if false;
     }

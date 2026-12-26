@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { collection, getDocs, limit, orderBy, query, startAt, endAt, where } from 'firebase/firestore'
-import { ArrowRight, Menu, X } from 'lucide-react'
+import { ArrowRight, BadgeCheck, Menu, X } from 'lucide-react'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Link } from 'react-router'
@@ -221,7 +221,7 @@ export default function Home() {
               <Link key={worker.uid} to={`/profile/${worker.uid}`} className="flex min-h-16 items-center gap-3 rounded-panel bg-card p-3 text-foreground shadow-raised hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                 <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary font-display text-lg font-bold text-primary-foreground" aria-hidden="true">{worker.name.slice(0, 2).toUpperCase()}</span>
                 <span className="min-w-0">
-                  <span className="block truncate font-semibold">{worker.name}</span>
+                  <span className="flex items-center gap-1.5 font-semibold"><span className="truncate">{worker.name}</span>{worker.blueTick && <BadgeCheck className="size-4 shrink-0 text-[var(--blue-tick)]" aria-label={hi ? 'सत्यापित ब्लू टिक' : 'Verified Blue Tick'} />}</span>
                   <span className="block text-sm text-muted-foreground">{getTradeLabel(worker.trade, hi)} · {worker.gramPanchayat}, {worker.district}</span>
                 </span>
                 <ArrowRight className="ml-auto size-5 shrink-0" aria-hidden="true" />
@@ -240,7 +240,7 @@ export default function Home() {
                 <Link key={worker.uid} to={`/profile/${worker.uid}`} className="flex min-h-16 items-center gap-3 rounded-panel bg-card p-3 text-foreground shadow-raised hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                   <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary font-display text-lg font-bold text-primary-foreground" aria-hidden="true">{worker.name.slice(0, 2).toUpperCase()}</span>
                   <span className="min-w-0">
-                    <span className="block truncate font-semibold">{worker.name}</span>
+                    <span className="flex items-center gap-1.5 font-semibold"><span className="truncate">{worker.name}</span>{worker.blueTick && <BadgeCheck className="size-4 shrink-0 text-[var(--blue-tick)]" aria-label={hi ? 'सत्यापित ब्लू टिक' : 'Verified Blue Tick'} />}</span>
                     <span className="block text-sm text-muted-foreground">{getTradeLabel(worker.trade, hi)} · {worker.district}</span>
                   </span>
                   <ArrowRight className="ml-auto size-5 shrink-0" aria-hidden="true" />
