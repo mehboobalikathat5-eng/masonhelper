@@ -180,8 +180,8 @@ export default function Home() {
       <Link to="/" aria-label={hi ? 'Mason & Helper का होम पेज' : 'Mason & Helper home'}><Brand /></Link>
       <button className="menu-toggle" aria-label={menuOpen ? (hi ? 'मेन्यू बंद करें' : 'Close menu') : (hi ? 'मेन्यू खोलें' : 'Open menu')} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
       <nav className={menuOpen ? 'header-nav open' : 'header-nav'} aria-label={hi ? 'मुख्य नेविगेशन' : 'Main navigation'}>
-        <Link to="/sign-in?mode=login" className="auth-pill text-[var(--auth-highlight)]">{hi ? 'लॉगिन' : 'Login'}</Link>
-        <Link to="/sign-in?mode=register" className="register-now-link auth-pill text-[var(--auth-highlight)]">{hi ? 'पंजीकरण करें' : 'Register'}</Link>
+        <Link to="/sign-in?mode=login" className="auth-pill">{hi ? 'लॉगिन' : 'Login'}</Link>
+        <Link to="/sign-in?mode=register" className="register-now-link auth-pill">{hi ? 'पंजीकरण करें' : 'Register'}</Link>
         <label className="flex min-h-11 items-center gap-2 text-sm font-medium"><span>{hi ? 'भाषा' : 'Language'}</span><select aria-label={hi ? 'भाषा चुनें' : 'Choose language'} value={language} onChange={event => setLanguage(event.target.value as 'hi' | 'en')} className="min-h-11 rounded-md border border-input bg-background px-3"><option value="hi">हिंदी</option><option value="en">English</option></select></label>
       </nav>
     </header>
