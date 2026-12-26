@@ -1,0 +1,21 @@
+# Dependencies & build output
+node_modules/
+dist/
+.pnpm-store/
+
+# Local environment files (never commit secrets)
+.env
+.env.local
+.env.*.local
+
+# Firebase local artifacts & logs
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+pubsub-debug.log*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
