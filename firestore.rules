@@ -40,6 +40,8 @@ service cloud.firestore {
     //   - blueTick: bool (required, false on create; immutable by owner on update; updatable by admin)
     //   - createdAt: timestamp (required, must equal request.time on create; immutable on update)
     //   - updatedAt: timestamp (required, must equal request.time on create and update)
+    //   - photoURL: string (optional, 1..500 chars, https:// URL)
+    //   - galleryUrls: list<string> (optional, 0..4 items, each 1..500 chars, https:// URL)
     //
     // Collection: workers
     // Document ID: {uid} (matches Firebase Auth request.auth.uid)
@@ -58,6 +60,8 @@ service cloud.firestore {
     //   - blueTick: bool (required, false on create; immutable by owner on update; updatable by admin)
     //   - createdAt: timestamp (required, must equal request.time on create; immutable on update)
     //   - updatedAt: timestamp (required, must equal request.time on create and update)
+    //   - photoURL: string (optional, 1..500 chars, https:// URL)
+    //   - galleryUrls: list<string> (optional, 0..4 items, each 1..500 chars, https:// URL)
     //
     // Subcollection: workers/{workerId}/ratings
     // Document ID: {raterUid} (matches Firebase Auth request.auth.uid; self-rating denied)
@@ -132,6 +136,29 @@ service cloud.firestore {
         && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
     }
 
+    function isValidPhotoUrl(url) {
+      return url is string
+        && url.size() >= 1
+        && url.size() <= 500
+        && url.matches("^https://.*");
+    }
+
+    function isValidOptionalPhotoUrl(data) {
+      return !('photoURL' in data) || isValidPhotoUrl(data.photoURL);
+    }
+
+    function isValidOptionalGalleryUrls(data) {
+      return !('galleryUrls' in data)
+        || (
+          data.galleryUrls is list
+          && data.galleryUrls.size() <= 4
+          && (data.galleryUrls.size() < 1 || isValidPhotoUrl(data.galleryUrls[0]))
+          && (data.galleryUrls.size() < 2 || isValidPhotoUrl(data.galleryUrls[1]))
+          && (data.galleryUrls.size() < 3 || isValidPhotoUrl(data.galleryUrls[2]))
+          && (data.galleryUrls.size() < 4 || isValidPhotoUrl(data.galleryUrls[3]))
+        );
+    }
+
     function areImmutableFieldsUnchanged(fields) {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
@@ -141,7 +168,7 @@ service cloud.firestore {
     // ===============================================================
 
     function isValidUserProfile(data, uid) {
-      let allowedFields = [
+      let requiredFields = [
         'uid',
         'name',
         'firstName',
@@ -161,9 +188,31 @@ service cloud.firestore {
         'createdAt',
         'updatedAt'
       ];
+      let allowedFields = [
+        'uid',
+        'name',
+        'firstName',
+        'middleName',
+        'lastName',
+        'email',
+        'contactNumber',
+        'dateOfBirth',
+        'gender',
+        'trade',
+        'state',
+        'district',
+        'panchayatSamiti',
+        'gramPanchayat',
+        'plan',
+        'blueTick',
+        'createdAt',
+        'updatedAt',
+        'photoURL',
+        'galleryUrls'
+      ];
 
       return hasOnlyAllowedFields(data, allowedFields)
-        && hasRequiredFields(data, allowedFields)
+        && hasRequiredFields(data, requiredFields)
         && data.uid is string
         && data.uid == uid
         && isValidString(data.name, 1, 120)
@@ -183,11 +232,13 @@ service cloud.firestore {
         && data.plan in ['free', 'pro']
         && data.blueTick is bool
         && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
+        && data.updatedAt is timestamp
+        && isValidOptionalPhotoUrl(data)
+        && isValidOptionalGalleryUrls(data);
     }
 
     function isValidWorkerProfile(data, uid) {
-      let allowedFields = [
+      let requiredFields = [
         'uid',
         'name',
         'nameLower',
@@ -200,9 +251,24 @@ service cloud.firestore {
         'createdAt',
         'updatedAt'
       ];
+      let allowedFields = [
+        'uid',
+        'name',
+        'nameLower',
+        'trade',
+        'state',
+        'district',
+        'panchayatSamiti',
+        'gramPanchayat',
+        'blueTick',
+        'createdAt',
+        'updatedAt',
+        'photoURL',
+        'galleryUrls'
+      ];
 
       return hasOnlyAllowedFields(data, allowedFields)
-        && hasRequiredFields(data, allowedFields)
+        && hasRequiredFields(data, requiredFields)
         && data.uid is string
         && data.uid == uid
         && isValidString(data.name, 1, 120)
@@ -214,7 +280,9 @@ service cloud.firestore {
         && isValidString(data.gramPanchayat, 1, 100)
         && data.blueTick is bool
         && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
+        && data.updatedAt is timestamp
+        && isValidOptionalPhotoUrl(data)
+        && isValidOptionalGalleryUrls(data);
     }
 
     function isValidRating(data, workerId, raterUid) {

@@ -1,18 +1,21 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
   onAuthStateChanged,
+  RecaptchaVerifier,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  signInWithPhoneNumber,
   signInWithPopup,
   signOut,
   updateProfile,
+  type ConfirmationResult,
   type User,
 } from 'firebase/auth'
 import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore'
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, LogOut } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, LogOut, Smartphone } from 'lucide-react'
 import { Brand } from '@/components/Brand'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -26,7 +29,12 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
   const hi = language === 'hi'
   const location = useLocation()
   const navigate = useNavigate()
-  const [mode, setMode] = useState<'register' | 'login'>(() => new URLSearchParams(location.search).get('mode') === 'login' ? 'login' : 'register')
+  const [mode, setMode] = useState<'register' | 'login' | 'phone'>(() => {
+    const param = new URLSearchParams(location.search).get('mode')
+    if (param === 'login') return 'login'
+    if (param === 'phone') return 'phone'
+    return 'register'
+  })
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [notice, setNotice] = useState('')
@@ -39,6 +47,10 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
   const [selectedSamiti, setSelectedSamiti] = useState('')
   const [selectedGramPanchayat, setSelectedGramPanchayat] = useState('')
   const [loginEmail, setLoginEmail] = useState('')
+  const [phoneNumber, setPhoneNumber] = useState('')
+  const [otpCode, setOtpCode] = useState('')
+  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null)
+  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null)
   const [savedNotice, setSavedNotice] = useState('')
   const [previewProfile, setPreviewProfile] = useState<{ name: string; trade: string; state: string; district: string; samiti: string; gram: string; uid?: string } | null>(null)
 
@@ -49,8 +61,25 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
     return unsubscribe
   }, [])
 
+  useEffect(() => {
+    return () => {
+      if (recaptchaVerifierRef.current) {
+        recaptchaVerifierRef.current.clear()
+        recaptchaVerifierRef.current = null
+      }
+    }
+  }, [])
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (mode === 'phone') {
+      if (confirmationResult) {
+        await handleVerifyOtp()
+      } else {
+        await handleSendOtp()
+      }
+      return
+    }
     setNotice('')
     setSavedNotice('')
     const form = event.currentTarget
@@ -238,6 +267,93 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
     }
   }
 
+  function clearRecaptcha() {
+    if (recaptchaVerifierRef.current) {
+      recaptchaVerifierRef.current.clear()
+      recaptchaVerifierRef.current = null
+    }
+  }
+
+  async function handleSendOtp() {
+    setNotice('')
+    const digits = phoneNumber.replace(/[^\d+]/g, '')
+    const formatted = digits.startsWith('+')
+      ? digits
+      : digits.length === 10
+        ? `+91${digits}`
+        : digits.length === 12 && digits.startsWith('91')
+          ? `+${digits}`
+          : ''
+
+    if (!/^\+\d{10,15}$/.test(formatted)) {
+      setNoticeType('error')
+      setNotice(
+        hi
+          ? 'कृपया सही 10 अंकों का भारतीय मोबाइल नंबर दर्ज करें (उदा. 9876543210)।'
+          : 'Please enter a valid 10-digit Indian mobile number (e.g. 9876543210).',
+      )
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      clearRecaptcha()
+      const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' })
+      recaptchaVerifierRef.current = verifier
+      const result = await signInWithPhoneNumber(auth, formatted, verifier)
+      setConfirmationResult(result)
+      setOtpCode('')
+      setNoticeType('success')
+      setNotice(
+        hi
+          ? `${formatted} पर 6 अंकों का OTP भेज दिया गया है।`
+          : `A 6-digit OTP has been sent to ${formatted}.`,
+      )
+    } catch (error) {
+      clearRecaptcha()
+      setNoticeType('error')
+      setNotice(getFirebaseErrorMessage(error, hi))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleVerifyOtp() {
+    setNotice('')
+    if (!confirmationResult) {
+      setNoticeType('error')
+      setNotice(hi ? 'पहले OTP मंगाएँ।' : 'Please request an OTP first.')
+      return
+    }
+    const code = otpCode.trim()
+    if (!/^\d{6}$/.test(code)) {
+      setNoticeType('error')
+      setNotice(hi ? 'कृपया 6 अंकों का सही OTP दर्ज करें।' : 'Please enter the 6-digit OTP.')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const credential = await confirmationResult.confirm(code)
+      const user = credential.user
+      clearRecaptcha()
+      const userSnap = await getDoc(doc(db, 'users', user.uid))
+      if (!userSnap.exists()) {
+        navigate('/edit-profile')
+        return
+      }
+      setConfirmationResult(null)
+      setOtpCode('')
+      setNoticeType('success')
+      setNotice(hi ? 'SMS OTP से सफलतापूर्वक लॉगिन हो गया।' : 'Signed in with SMS OTP successfully.')
+    } catch (error) {
+      setNoticeType('error')
+      setNotice(getFirebaseErrorMessage(error, hi))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const stateOptions = [
     ['आंध्र प्रदेश', 'Andhra Pradesh'], ['अरुणाचल प्रदेश', 'Arunachal Pradesh'], ['असम', 'Assam'], ['बिहार', 'Bihar'], ['छत्तीसगढ़', 'Chhattisgarh'], ['गोवा', 'Goa'], ['गुजरात', 'Gujarat'], ['हरियाणा', 'Haryana'], ['हिमाचल प्रदेश', 'Himachal Pradesh'], ['झारखंड', 'Jharkhand'], ['कर्नाटक', 'Karnataka'], ['केरल', 'Kerala'], ['मध्य प्रदेश', 'Madhya Pradesh'], ['महाराष्ट्र', 'Maharashtra'], ['मणिपुर', 'Manipur'], ['मेघालय', 'Meghalaya'], ['मिज़ोरम', 'Mizoram'], ['नागालैंड', 'Nagaland'], ['ओडिशा', 'Odisha'], ['पंजाब', 'Punjab'], ['राजस्थान', 'Rajasthan'], ['सिक्किम', 'Sikkim'], ['तमिलनाडु', 'Tamil Nadu'], ['तेलंगाना', 'Telangana'], ['त्रिपुरा', 'Tripura'], ['उत्तर प्रदेश', 'Uttar Pradesh'], ['उत्तराखंड', 'Uttarakhand'], ['पश्चिम बंगाल', 'West Bengal'],
   ]
@@ -338,6 +454,40 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
                 <button type="button" onClick={() => setShowConfirmPassword(value => !value)} aria-label={showConfirmPassword ? (hi ? 'पुष्टि पासवर्ड छिपाएँ' : 'Hide confirmation password') : (hi ? 'पुष्टि पासवर्ड दिखाएँ' : 'Show confirmation password')} className="absolute inset-y-0 right-0 grid min-h-11 w-11 place-items-center rounded-r-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">{showConfirmPassword ? <EyeOff aria-hidden="true" className="size-5" /> : <Eye aria-hidden="true" className="size-5" />}</button>
               </div>
             </div>
+            </> : mode === 'phone' ? <>
+            <h2 className="font-display text-3xl font-semibold leading-tight">{hi ? 'फोन OTP से लॉगिन' : 'Phone OTP Login'}</h2>
+            <div className="grid gap-2">
+              <Label htmlFor="phone-number">{hi ? 'मोबाइल नंबर (+91)' : 'Mobile number (+91)'} <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span></Label>
+              <Input
+                id="phone-number"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={phoneNumber}
+                onChange={event => setPhoneNumber(event.target.value)}
+                disabled={Boolean(confirmationResult) || submitting}
+                className="min-h-11"
+                placeholder={hi ? '9876543210' : '9876543210'}
+              />
+              <p className="text-xs text-muted-foreground">{hi ? '10 अंकों का भारतीय नंबर लिखने पर +91 अपने आप जुड़ जाएगा। (SMS OTP के लिए Firebase Blaze plan आवश्यक है।)' : 'A 10-digit Indian number automatically uses +91. (SMS OTP requires the Firebase Blaze plan.)'}</p>
+            </div>
+            {confirmationResult && (
+              <div className="grid gap-2">
+                <Label htmlFor="otp-code">{hi ? '6 अंकों का OTP' : '6-digit OTP'} <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span></Label>
+                <Input
+                  id="otp-code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={otpCode}
+                  onChange={event => setOtpCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="min-h-11 font-mono tracking-widest"
+                  placeholder="123456"
+                />
+              </div>
+            )}
+            <div id="recaptcha-container" />
             </> : <>
             <h2 className="font-display text-3xl font-semibold leading-tight">{hi ? 'लॉगिन करें' : 'Login'}</h2>
             <div className="grid gap-2">
@@ -357,9 +507,20 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
             </>}
             {notice && <p role="status" aria-live="polite" className={noticeClass}>{notice}</p>}
             <p className="text-xs leading-relaxed text-muted-foreground">{hi ? 'यह फ़ॉर्म Firebase Authentication और Cloud Firestore (project: fir-testing-1abed) से जुड़ा है।' : 'This form is connected to Firebase Authentication and Cloud Firestore (project: fir-testing-1abed).'}</p>
-            {mode === 'register'
-              ? <Button type="submit" disabled={submitting} className="mt-1 min-h-11 w-full">{submitting ? (hi ? 'पंजीकरण हो रहा है…' : 'Registering…') : (hi ? 'पंजीकरण करें' : 'Register')}</Button>
-              : <Button type="submit" disabled={submitting} className="mt-1 min-h-11 w-full">{submitting ? (hi ? 'लॉगिन हो रहा है…' : 'Signing in…') : (hi ? 'लॉगिन' : 'Login')}</Button>}
+            {mode === 'register' ? (
+              <Button type="submit" disabled={submitting} className="mt-1 min-h-11 w-full">{submitting ? (hi ? 'पंजीकरण हो रहा है…' : 'Registering…') : (hi ? 'पंजीकरण करें' : 'Register')}</Button>
+            ) : mode === 'phone' ? (
+              confirmationResult ? (
+                <div className="grid gap-2">
+                  <Button type="button" disabled={submitting} onClick={() => void handleVerifyOtp()} className="min-h-11 w-full">{submitting ? (hi ? 'सत्यापित हो रहा है…' : 'Verifying…') : (hi ? 'OTP सत्यापित करें' : 'Verify OTP')}</Button>
+                  <Button type="button" variant="outline" disabled={submitting} onClick={() => { clearRecaptcha(); setConfirmationResult(null); setOtpCode(''); setNotice('') }} className="min-h-11 w-full">{hi ? 'नंबर बदलें / फिर से OTP भेजें' : 'Change number / Resend OTP'}</Button>
+                </div>
+              ) : (
+                <Button type="button" disabled={submitting} onClick={() => void handleSendOtp()} className="mt-1 min-h-11 w-full">{submitting ? (hi ? 'OTP भेजा जा रहा है…' : 'Sending OTP…') : (hi ? 'OTP भेजें' : 'Send OTP')}</Button>
+              )
+            ) : (
+              <Button type="submit" disabled={submitting} className="mt-1 min-h-11 w-full">{submitting ? (hi ? 'लॉगिन हो रहा है…' : 'Signing in…') : (hi ? 'लॉगिन' : 'Login')}</Button>
+            )}
           </form>
            <div className="mt-5 grid gap-3 border-t border-border pt-5">
              <Button type="button" variant="outline" disabled={submitting} onClick={() => void handleGoogleSignIn()} className="min-h-11 w-full">
@@ -371,7 +532,13 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
                </svg>
                {hi ? 'Google से जारी रखें' : 'Continue with Google'}
              </Button>
-             <Button type="button" variant="outline" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setNotice(''); setSavedNotice('') }} className="min-h-11 w-full">{mode === 'login' ? (hi ? 'नया खाता पंजीकरण करें' : 'Register new account') : (hi ? 'पहले से खाता है? लॉगिन करें' : 'Already have an account? Login')}</Button>
+             {mode !== 'phone' && (
+               <Button type="button" variant="outline" disabled={submitting} onClick={() => { clearRecaptcha(); setConfirmationResult(null); setOtpCode(''); setMode('phone'); setNotice(''); setSavedNotice('') }} className="min-h-11 w-full">
+                 <Smartphone className="mr-2 size-4" aria-hidden="true" />
+                 {hi ? 'फोन OTP से लॉगिन करें' : 'Login with Phone OTP'}
+               </Button>
+             )}
+             <Button type="button" variant="outline" onClick={() => { clearRecaptcha(); setConfirmationResult(null); setOtpCode(''); setMode(mode === 'login' ? 'register' : 'login'); setNotice(''); setSavedNotice('') }} className="min-h-11 w-full">{mode === 'login' ? (hi ? 'नया खाता पंजीकरण करें' : 'Register new account') : (hi ? 'ईमेल से लॉगिन करें' : 'Login with Email')}</Button>
            </div>
         </section>
       </div>

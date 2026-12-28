@@ -219,7 +219,11 @@ export default function Home() {
           <div className="mt-5 grid gap-3">
             {areaResults.map(worker => (
               <Link key={worker.uid} to={`/profile/${worker.uid}`} className="flex min-h-16 items-center gap-3 rounded-panel bg-card p-3 text-foreground shadow-raised hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary font-display text-lg font-bold text-primary-foreground" aria-hidden="true">{worker.name.slice(0, 2).toUpperCase()}</span>
+                {worker.photoURL ? (
+                  <img src={worker.photoURL} width="48" height="48" alt={worker.name} className="size-12 shrink-0 rounded-full object-cover" />
+                ) : (
+                  <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary font-display text-lg font-bold text-primary-foreground" aria-hidden="true">{worker.name.slice(0, 2).toUpperCase()}</span>
+                )}
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 font-semibold"><span className="truncate">{worker.name}</span>{worker.blueTick && <BadgeCheck className="size-4 shrink-0 text-[var(--blue-tick)]" aria-label={hi ? 'सत्यापित ब्लू टिक' : 'Verified Blue Tick'} />}</span>
                   <span className="block text-sm text-muted-foreground">{getTradeLabel(worker.trade, hi)} · {worker.gramPanchayat}, {worker.district}</span>
@@ -238,7 +242,11 @@ export default function Home() {
             <div className="mt-3 grid gap-2">
               {nameResults.map(worker => (
                 <Link key={worker.uid} to={`/profile/${worker.uid}`} className="flex min-h-16 items-center gap-3 rounded-panel bg-card p-3 text-foreground shadow-raised hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary font-display text-lg font-bold text-primary-foreground" aria-hidden="true">{worker.name.slice(0, 2).toUpperCase()}</span>
+                  {worker.photoURL ? (
+                    <img src={worker.photoURL} width="48" height="48" alt={worker.name} className="size-12 shrink-0 rounded-full object-cover" />
+                  ) : (
+                    <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary font-display text-lg font-bold text-primary-foreground" aria-hidden="true">{worker.name.slice(0, 2).toUpperCase()}</span>
+                  )}
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5 font-semibold"><span className="truncate">{worker.name}</span>{worker.blueTick && <BadgeCheck className="size-4 shrink-0 text-[var(--blue-tick)]" aria-label={hi ? 'सत्यापित ब्लू टिक' : 'Verified Blue Tick'} />}</span>
                     <span className="block text-sm text-muted-foreground">{getTradeLabel(worker.trade, hi)} · {worker.district}</span>

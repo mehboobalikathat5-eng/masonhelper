@@ -9,14 +9,17 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore'
+import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage'
 import { useSiteLanguage } from '@/App'
-import { ArrowLeft, BadgeCheck, Camera, Check, LockKeyhole, Pencil, Phone, Share2, Star } from 'lucide-react'
+import { ArrowLeft, BadgeCheck, Camera, Check, LockKeyhole, Pencil, Phone, Share2, Star, Trash2 } from 'lucide-react'
 import { Brand } from '@/components/Brand'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { auth, db, getFirebaseErrorMessage } from '@/lib/firebase'
+import { auth, db, getFirebaseErrorMessage, storage } from '@/lib/firebase'
+import { compressImage } from '@/lib/images'
 import { getTradeLabel, type BlueTickRequest, type PublicWorkerProfile } from '@/lib/workers'
 
 type DemoWorker = { name: string; trade: 'Mason' | 'Helper' | 'Contractor'; state: string; district: string; panchayatSamiti: string; gramPanchayat: string }
@@ -48,12 +51,17 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
   const [paymentRef, setPaymentRef] = useState('')
   const [requestBusy, setRequestBusy] = useState(false)
 
-  const [profilePhoto, setProfilePhoto] = useState('')
+  // Permanent Firebase Storage photo state (plus local preview fallback for demo profiles)
+  const [demoProfilePhoto, setDemoProfilePhoto] = useState('')
+  const [demoPhotos, setDemoPhotos] = useState<string[]>([])
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [uploadingGallery, setUploadingGallery] = useState(false)
+  const [deletingUrl, setDeletingUrl] = useState('')
   const profilePhotoInput = useRef<HTMLInputElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+
   const [notice, setNotice] = useState('')
   const { setLanguage } = useSiteLanguage()
-  const [photos, setPhotos] = useState<string[]>([])
-  const fileInput = useRef<HTMLInputElement>(null)
   const isOwnProfile = Boolean(currentUser && username && currentUser.uid === username)
 
   useEffect(() => {
@@ -106,7 +114,7 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
         const values: number[] = []
         let myRating = 0
         snapshot.forEach(item => {
-          const data = item.data() as { rating?: unknown; raterUid?: unknown }
+          const data = item.data() as { rating?: unknown }
           if (typeof data.rating === 'number' && data.rating >= 1 && data.rating <= 5) {
             values.push(data.rating)
             if (currentUser && item.id === currentUser.uid) {
@@ -120,7 +128,6 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
       })
       .catch(() => {
         if (!active) return
-        // Keep ratings silently empty if rules are not published yet
       })
     return () => { active = false }
   }, [demoWorker, username, liveWorker, currentUser])
@@ -160,6 +167,8 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
         panchayatSamiti: demoWorker.panchayatSamiti,
         gramPanchayat: demoWorker.gramPanchayat,
         blueTick: false,
+        photoURL: demoProfilePhoto || undefined,
+        galleryUrls: demoPhotos,
         isDemo: true,
       }
     : liveWorker
@@ -172,11 +181,30 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
           panchayatSamiti: liveWorker.panchayatSamiti,
           gramPanchayat: liveWorker.gramPanchayat,
           blueTick: Boolean(liveWorker.blueTick),
+          photoURL: liveWorker.photoURL,
+          galleryUrls: liveWorker.galleryUrls ?? [],
           isDemo: false,
         }
       : null
 
   const isNotFound = !loading && !worker
+  const displayedGallery = worker?.galleryUrls ?? []
+
+  async function savePhotoFieldsToFirestore(uid: string, fields: { photoURL?: string; galleryUrls?: string[] }) {
+    const batch = writeBatch(db)
+    batch.update(doc(db, 'workers', uid), {
+      ...fields,
+      updatedAt: serverTimestamp(),
+    })
+    const userSnap = await getDoc(doc(db, 'users', uid))
+    if (userSnap.exists()) {
+      batch.update(doc(db, 'users', uid), {
+        ...fields,
+        updatedAt: serverTimestamp(),
+      })
+    }
+    await batch.commit()
+  }
 
   async function handleRate(value: number) {
     if (!worker || worker.isDemo) {
@@ -211,7 +239,6 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
           updatedAt: serverTimestamp(),
         })
       }
-      // Refresh aggregate
       const snapshot = await getDocs(collection(db, 'workers', username, 'ratings'))
       const values: number[] = []
       snapshot.forEach(item => {
@@ -294,21 +321,105 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
     }
   }
 
-  function handleProfilePhoto(event: ChangeEvent<HTMLInputElement>) {
+  async function handleProfilePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
-    if (!file) return
-    setProfilePhoto(URL.createObjectURL(file))
-    setNotice(hi ? 'तस्वीर अभी केवल इस preview में दिख रही है। स्थायी अपलोड के लिए Firebase Storage (Blaze plan) सक्रिय करना होगा।' : 'This photo appears in this preview only. Permanent upload requires Firebase Storage (Blaze plan).')
     event.target.value = ''
+    if (!file || !worker) return
+
+    if (worker.isDemo) {
+      setDemoProfilePhoto(URL.createObjectURL(file))
+      setNotice(hi ? 'यह नमूना प्रोफ़ाइल है; असली प्रोफ़ाइल पर तस्वीरें स्थायी रूप से Firebase Storage में सेव होती हैं।' : 'Demo profile only; real profiles save photos permanently to Firebase Storage.')
+      return
+    }
+    if (!currentUser || !isOwnProfile) {
+      setNotice(hi ? 'केवल प्रोफ़ाइल मालिक ही तस्वीर बदल सकता है।' : 'Only the profile owner can update the photo.')
+      return
+    }
+
+    setUploadingAvatar(true)
+    setNotice('')
+    try {
+      const compressed = await compressImage(file)
+      const storageRef = ref(storage, `workers/${currentUser.uid}/profile.${compressed.extension}`)
+      await uploadBytes(storageRef, compressed.blob, { contentType: compressed.contentType })
+      const downloadUrl = await getDownloadURL(storageRef)
+      await savePhotoFieldsToFirestore(currentUser.uid, { photoURL: downloadUrl })
+      setLiveWorker(prev => prev ? { ...prev, photoURL: downloadUrl } : prev)
+      setNotice(hi ? 'प्रोफ़ाइल तस्वीर स्थायी रूप से सेव हो गई है!' : 'Profile photo saved permanently!')
+    } catch (error) {
+      setNotice(getFirebaseErrorMessage(error, hi))
+    } finally {
+      setUploadingAvatar(false)
+    }
   }
 
-  function handleUpload(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? []).slice(0, 4 - photos.length)
-    if (!files.length) return
-    const urls = files.map(file => URL.createObjectURL(file))
-    setPhotos(current => [...current, ...urls].slice(0, 4))
-    setNotice(hi ? 'तस्वीरें अभी केवल इस preview में दिख रही हैं। स्थायी अपलोड के लिए Firebase Storage (Blaze plan) सक्रिय करना होगा।' : 'Photos appear in this preview only. Permanent upload requires Firebase Storage (Blaze plan).')
+  async function handleGalleryUpload(event: ChangeEvent<HTMLInputElement>) {
+    const selectedFiles = Array.from(event.target.files ?? [])
     event.target.value = ''
+    if (!selectedFiles.length || !worker) return
+
+    const remaining = Math.max(0, 4 - displayedGallery.length)
+    const files = selectedFiles.slice(0, remaining)
+    if (!files.length) return
+
+    if (worker.isDemo) {
+      const urls = files.map(file => URL.createObjectURL(file))
+      setDemoPhotos(current => [...current, ...urls].slice(0, 4))
+      setNotice(hi ? 'यह नमूना प्रोफ़ाइल है; असली प्रोफ़ाइल पर तस्वीरें स्थायी रूप से Firebase Storage में सेव होती हैं।' : 'Demo profile only; real profiles save photos permanently to Firebase Storage.')
+      return
+    }
+    if (!currentUser || !isOwnProfile) {
+      setNotice(hi ? 'केवल प्रोफ़ाइल मालिक ही गैलरी में तस्वीरें जोड़ सकता है।' : 'Only the profile owner can add gallery photos.')
+      return
+    }
+
+    setUploadingGallery(true)
+    setNotice('')
+    try {
+      const uploadedUrls: string[] = []
+      const stamp = Date.now()
+      for (let i = 0; i < files.length; i += 1) {
+        const compressed = await compressImage(files[i])
+        const storageRef = ref(storage, `workers/${currentUser.uid}/gallery/${stamp}-${i}.${compressed.extension}`)
+        await uploadBytes(storageRef, compressed.blob, { contentType: compressed.contentType })
+        const url = await getDownloadURL(storageRef)
+        uploadedUrls.push(url)
+      }
+      const nextGallery = [...displayedGallery, ...uploadedUrls].slice(0, 4)
+      await savePhotoFieldsToFirestore(currentUser.uid, { galleryUrls: nextGallery })
+      setLiveWorker(prev => prev ? { ...prev, galleryUrls: nextGallery } : prev)
+      setNotice(hi ? `${uploadedUrls.length} तस्वीर स्थायी रूप से गैलरी में सेव हो गई!` : `Saved ${uploadedUrls.length} photo${uploadedUrls.length === 1 ? '' : 's'} to your gallery!`)
+    } catch (error) {
+      setNotice(getFirebaseErrorMessage(error, hi))
+    } finally {
+      setUploadingGallery(false)
+    }
+  }
+
+  async function handleDeleteGalleryPhoto(targetUrl: string) {
+    if (!worker || worker.isDemo) {
+      setDemoPhotos(current => current.filter(url => url !== targetUrl))
+      return
+    }
+    if (!currentUser || !isOwnProfile) return
+
+    setDeletingUrl(targetUrl)
+    setNotice('')
+    try {
+      const nextGallery = displayedGallery.filter(url => url !== targetUrl)
+      await savePhotoFieldsToFirestore(currentUser.uid, { galleryUrls: nextGallery })
+      setLiveWorker(prev => prev ? { ...prev, galleryUrls: nextGallery } : prev)
+      try {
+        await deleteObject(ref(storage, targetUrl))
+      } catch {
+        // Ignore missing storage object if already removed manually
+      }
+      setNotice(hi ? 'तस्वीर गैलरी से हटा दी गई।' : 'Photo removed from gallery.')
+    } catch (error) {
+      setNotice(getFirebaseErrorMessage(error, hi))
+    } finally {
+      setDeletingUrl('')
+    }
   }
 
   const ratingLabel = (value: number) => hi ? `${value} में से 5 स्टार` : `${value} out of 5 stars`
@@ -331,6 +442,8 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
       : blueTickReq?.status === 'rejected'
         ? (hi ? 'अस्वीकृत' : 'Rejected')
         : (hi ? 'अभी नहीं' : 'Not active')
+
+  const canManagePhotos = Boolean(worker && (worker.isDemo || isOwnProfile))
 
   return <div className={worker ? 'profile-premium' : ''}>
     <header className="border-b border-border bg-background overflow-x-clip"><div className="mx-auto flex min-h-[4.5rem] max-w-content flex-wrap items-center justify-between gap-3 px-gutter [&>a]:min-w-0 [&>a]:max-w-full [&>a]:overflow-hidden"><Link to="/" aria-label={hi ? 'होम' : 'Home'}><Brand /></Link><div className="flex min-w-0 flex-wrap items-center justify-end gap-2"><label className="flex min-h-11 items-center gap-2 text-sm font-medium"><span className="sr-only">{hi ? 'भाषा चुनें' : 'Choose language'}</span><select aria-label={hi ? 'भाषा चुनें' : 'Choose language'} value={language} onChange={event => setLanguage(event.target.value as 'hi' | 'en')} className="min-h-11 rounded-md border border-input bg-background px-3"><option value="hi">हिंदी</option><option value="en">English</option></select></label><Button asChild variant="outline" className="min-h-11 whitespace-normal"><Link to="/"><ArrowLeft className="mr-2 size-4" aria-hidden="true" />{hi ? 'खोज पर लौटें' : 'Back to search'}</Link></Button></div></div>
@@ -373,12 +486,12 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
           </div>
         </section>
       ) : worker && <>
+        <input ref={profilePhotoInput} type="file" accept="image/*" onChange={event => void handleProfilePhoto(event)} className="sr-only" aria-label={hi ? 'अपनी प्रोफ़ाइल तस्वीर बदलें' : 'Change your profile photo'} />
         {username === 'ravi-kumar' ? <div className="mb-8 rounded-panel border border-[var(--profile-gold)] bg-[var(--profile-gold-soft)] p-5 shadow-raised sm:p-7">
           <div className="mb-3 flex justify-end"><Button type="button" variant="outline" className="min-h-11" onClick={shareProfile}><Share2 className="mr-2 size-4" aria-hidden="true" />{hi ? 'प्रोफ़ाइल शेयर करें' : 'Share profile'}</Button></div>
           <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
             <div className="relative shrink-0">
-              {profilePhoto ? <img src={profilePhoto} width="112" height="112" alt={hi ? 'Ravi Kumar की चुनी हुई प्रोफ़ाइल तस्वीर' : 'Ravi Kumar’s chosen profile photo'} className="size-28 rounded-full border-4 border-background object-cover shadow-raised" /> : <div className="grid size-28 place-items-center rounded-full border-4 border-background bg-[var(--profile-gold)] font-display text-4xl font-bold text-[var(--profile-gold-foreground)] shadow-raised" aria-label={hi ? 'प्रोफ़ाइल तस्वीर उपलब्ध नहीं' : 'No profile photo'}>RK</div>}
-              <input ref={profilePhotoInput} type="file" accept="image/*" onChange={handleProfilePhoto} className="sr-only" aria-label={hi ? 'अपनी प्रोफ़ाइल तस्वीर बदलें' : 'Change your profile photo'} />
+              {worker.photoURL ? <img src={worker.photoURL} width="112" height="112" alt={hi ? 'Ravi Kumar की चुनी हुई प्रोफ़ाइल तस्वीर' : 'Ravi Kumar’s chosen profile photo'} className="size-28 rounded-full border-4 border-background object-cover shadow-raised" /> : <div className="grid size-28 place-items-center rounded-full border-4 border-background bg-[var(--profile-gold)] font-display text-4xl font-bold text-[var(--profile-gold-foreground)] shadow-raised" aria-label={hi ? 'प्रोफ़ाइल तस्वीर उपलब्ध नहीं' : 'No profile photo'}>RK</div>}
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -391,7 +504,7 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
         </div> : null}
         <section className="grid min-w-0 gap-8 md:grid-cols-[minmax(0,1fr)_minmax(18rem,0.72fr)] md:items-end">
           <div className="relative min-w-0 overflow-hidden rounded-panel bg-foreground text-primary-foreground">
-            <img src="/images/hero-brickwork.webp" alt={hi ? 'ईंट की दीवार बनाते राजमिस्त्री' : 'Mason building a brick wall'} width="1200" height="800" className="h-64 w-full object-cover md:h-[27rem]" />
+            <img src={worker.photoURL || '/images/hero-brickwork.webp'} alt={worker.photoURL ? worker.name : (hi ? 'ईंट की दीवार बनाते राजमिस्त्री' : 'Mason building a brick wall')} width="1200" height="800" className="h-64 w-full object-cover md:h-[27rem]" />
             <div className="absolute inset-0 bg-gradient-to-t from-foreground/75 via-transparent to-transparent" />
             <div className="absolute inset-x-0 bottom-0 p-5 sm:p-8">
               <h2 className="flex flex-wrap items-center gap-2 font-display text-5xl font-bold leading-tight text-primary-foreground sm:text-6xl">
@@ -400,6 +513,14 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
               </h2>
               <p className="mt-1 font-label text-xl font-semibold">{worker.tradeLabel}</p>
             </div>
+            {!worker.isDemo && isOwnProfile && (
+              <div className="absolute right-4 top-4">
+                <Button type="button" variant="secondary" disabled={uploadingAvatar} className="min-h-11 shadow-raised" onClick={() => profilePhotoInput.current?.click()}>
+                  <Camera className="mr-2 size-4" aria-hidden="true" />
+                  {uploadingAvatar ? (hi ? 'अपलोड हो रहा है…' : 'Uploading…') : (hi ? 'प्रोफ़ाइल तस्वीर बदलें' : 'Change photo')}
+                </Button>
+              </div>
+            )}
           </div>
           <div className="min-w-0 pb-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -515,8 +636,54 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
               )}
           </div>
         </section>
-        <section className="mt-12 border-t border-border pt-8 sm:mt-16"><div className="flex flex-wrap items-end justify-between gap-4"><div><h2 id="gallery-heading" className="font-display text-3xl font-semibold">{hi ? 'काम की Gallery' : 'Work gallery'}</h2><p className="mt-1 text-sm text-muted-foreground">{hi ? `${photos.length} / 4 तस्वीरें` : `${photos.length} / 4 photos`}</p></div><div><input ref={fileInput} type="file" accept="image/*" multiple onChange={handleUpload} className="sr-only" aria-label={hi ? 'गैलरी में तस्वीरें चुनें' : 'Choose gallery photos'} /><Button type="button" variant="outline" className="min-h-11" disabled={photos.length >= 4} onClick={() => fileInput.current?.click()}><Camera className="mr-2 size-4" aria-hidden="true" />{hi ? 'तस्वीरें जोड़ें' : 'Add photos'}</Button></div></div>
-          {photos.length ? <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">{photos.map((src, index) => <img key={src} src={src} alt={hi ? `काम की तस्वीर ${index + 1}` : `Work gallery photo ${index + 1}`} width="600" height="600" className="aspect-square w-full rounded-panel object-cover" />)}</div> : <div className="mt-6 grid min-h-44 place-items-center rounded-panel bg-secondary p-6 text-center"><div><Camera className="mx-auto size-8 text-muted-foreground" aria-hidden="true"/><p className="mt-3 font-medium">{hi ? 'अभी कोई तस्वीर नहीं' : 'No photos yet'}</p><p className="mt-1 text-sm text-muted-foreground">{hi ? 'अधिकतम 4 तस्वीरें चुनें (स्थायी सेव करने के लिए Firebase Storage Blaze plan आवश्यक है)।' : 'Choose up to 4 photos (permanent saving requires Firebase Storage on Blaze plan).'}</p></div></div>}
+        <section className="mt-12 border-t border-border pt-8 sm:mt-16">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 id="gallery-heading" className="font-display text-3xl font-semibold">{hi ? 'काम की Gallery' : 'Work gallery'}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{hi ? `${displayedGallery.length} / 4 तस्वीरें` : `${displayedGallery.length} / 4 photos`}</p>
+            </div>
+            {canManagePhotos && (
+              <div>
+                <input ref={fileInput} type="file" accept="image/*" multiple onChange={event => void handleGalleryUpload(event)} className="sr-only" aria-label={hi ? 'गैलरी में तस्वीरें चुनें' : 'Choose gallery photos'} />
+                <Button type="button" variant="outline" className="min-h-11" disabled={uploadingGallery || displayedGallery.length >= 4} onClick={() => fileInput.current?.click()}>
+                  <Camera className="mr-2 size-4" aria-hidden="true" />
+                  {uploadingGallery ? (hi ? 'अपलोड हो रहा है…' : 'Uploading…') : (hi ? 'तस्वीरें जोड़ें' : 'Add photos')}
+                </Button>
+              </div>
+            )}
+          </div>
+          {displayedGallery.length > 0 ? (
+            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {displayedGallery.map((src, index) => (
+                <div key={src} className="group relative overflow-hidden rounded-panel">
+                  <img src={src} alt={hi ? `काम की तस्वीर ${index + 1}` : `Work gallery photo ${index + 1}`} width="600" height="600" className="aspect-square w-full object-cover" />
+                  {canManagePhotos && (
+                    <button
+                      type="button"
+                      disabled={deletingUrl === src}
+                      onClick={() => void handleDeleteGalleryPhoto(src)}
+                      aria-label={hi ? `तस्वीर ${index + 1} हटाएँ` : `Delete photo ${index + 1}`}
+                      className="absolute right-2 top-2 grid size-9 place-items-center rounded-full bg-background/90 text-destructive shadow hover:bg-background disabled:opacity-60"
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="mt-6 grid min-h-44 place-items-center rounded-panel bg-secondary p-6 text-center">
+              <div>
+                <Camera className="mx-auto size-8 text-muted-foreground" aria-hidden="true" />
+                <p className="mt-3 font-medium">{hi ? 'अभी कोई तस्वीर नहीं' : 'No photos yet'}</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {canManagePhotos
+                    ? (hi ? 'अधिकतम 4 तस्वीरें अपलोड करें (स्वचालित रूप से compress होकर Firebase Storage में सेव होंगी)।' : 'Upload up to 4 photos (automatically compressed and saved to Firebase Storage).')
+                    : (hi ? 'कारीगर ने अभी काम की तस्वीरें नहीं जोड़ी हैं।' : 'This worker has not uploaded work photos yet.')}
+                </p>
+              </div>
+            </div>
+          )}
         </section>
         {notice && <p role="status" className="mt-6 rounded-md bg-secondary p-4 text-sm leading-relaxed">{notice}</p>}
       </>}
@@ -526,7 +693,7 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
       <p className="flex min-w-0 items-start gap-2 rounded-md border border-border p-4 text-sm leading-relaxed text-muted-foreground">
         <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         {worker && !worker.isDemo
-          ? (hi ? 'यह प्रोफ़ाइल, रेटिंग और Blue Tick आवेदन Cloud Firestore से जुड़े हैं। निजी फ़ोन/ईमेल सुरक्षित हैं। स्थायी फोटो स्टोरेज और SMS OTP के लिए Firebase Blaze plan आवश्यक है।' : 'This profile, ratings and Blue Tick requests are connected to Cloud Firestore. Private phone/email stay protected. Permanent photo storage and SMS OTP require the Firebase Blaze plan.')
+          ? (hi ? 'यह प्रोफ़ाइल, रेटिंग, Blue Tick आवेदन, फोटो अपलोड और SMS OTP सभी ऐप में जुड़े हैं। निजी फ़ोन/ईमेल सुरक्षित हैं। (स्थायी फोटो अपलोड और SMS OTP के लिए Firebase Console में Blaze plan, Storage rules, और Phone Auth चालू होना आवश्यक है।)' : 'Profile, ratings, Blue Tick requests, photo uploads and SMS OTP are all wired in this app. Private phone/email remain protected. (Permanent photos and SMS OTP require the Firebase Blaze plan, Storage rules, and Phone Auth enabled in Firebase Console.)')
           : worker?.isDemo
             ? (hi ? 'यह नमूना प्रोफ़ाइल है। असली कारीगर प्रोफ़ाइल पंजीकरण के बाद Cloud Firestore से लोड होती हैं।' : 'This is a sample profile. Real worker profiles load from Cloud Firestore after registration.')
             : (hi ? 'असली कारीगर प्रोफ़ाइल Cloud Firestore से लोड होती हैं। लॉगिन करने के बाद आप अपनी जानकारी /edit-profile से जोड़ या बदल सकते हैं।' : 'Real worker profiles load from Cloud Firestore. After signing in, you can add or update your details at /edit-profile.')}

@@ -6,6 +6,7 @@ import {
 } from 'firebase/app-check'
 import { getAuth } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
+import { getStorage } from 'firebase/storage'
 
 // Public Firebase web app configuration (project: fir-testing-1abed).
 // Values can be overridden via VITE_FIREBASE_* environment variables in .env / Vercel.
@@ -55,8 +56,9 @@ if (typeof window !== 'undefined' && !appCheckGlobal.__MASON_APP_CHECK_INIT__ &&
 
 export const auth = getAuth(app)
 export const db = getFirestore(app)
+export const storage = getStorage(app)
 
-export const firebaseStatus = 'Firebase modular SDK (App, Auth, Firestore) initialized.'
+export const firebaseStatus = 'Firebase modular SDK (App, App Check, Auth, Firestore, Storage) initialized.'
 
 export function getFirebaseErrorMessage(error: unknown, hi: boolean): string {
   const code =
@@ -116,6 +118,46 @@ export function getFirebaseErrorMessage(error: unknown, hi: boolean): string {
       return hi
         ? 'इंटरनेट या नेटवर्क त्रुटि। कृपया कनेक्शन जाँचें।'
         : 'Network error. Please check your internet connection.'
+    case 'auth/billing-not-enabled':
+      return hi
+        ? 'SMS OTP के लिए Firebase project पर Blaze (pay-as-you-go) plan चालू करना ज़रूरी है।'
+        : 'Firebase Phone OTP requires upgrading this project to the Blaze (pay-as-you-go) plan.'
+    case 'auth/invalid-phone-number':
+      return hi
+        ? 'कृपया सही 10 अंकों का भारतीय मोबाइल नंबर दर्ज करें।'
+        : 'Please enter a valid 10-digit Indian mobile number.'
+    case 'auth/invalid-verification-code':
+      return hi
+        ? 'दर्ज किया गया OTP गलत है। कृपया दोबारा जाँचें।'
+        : 'The verification code (OTP) is incorrect. Please check and try again.'
+    case 'auth/code-expired':
+      return hi
+        ? 'OTP की समय-सीमा समाप्त हो गई है। कृपया नया OTP मंगाएँ।'
+        : 'The OTP has expired. Please request a new code.'
+    case 'auth/quota-exceeded':
+      return hi
+        ? 'आज की SMS OTP सीमा पूरी हो गई है। कृपया बाद में कोशिश करें।'
+        : 'SMS OTP quota exceeded for today. Please try again later.'
+    case 'auth/captcha-check-failed':
+      return hi
+        ? 'reCAPTCHA सत्यापन विफल रहा। कृपया पेज रीफ्रेश करके फिर कोशिश करें।'
+        : 'reCAPTCHA verification failed. Please refresh and try again.'
+    case 'storage/unauthorized':
+      return hi
+        ? 'फोटो अपलोड अनुमति अस्वीकृत (storage/unauthorized)। Firebase Console में Storage (Blaze plan) चालू करें और storage.rules Publish करें।'
+        : 'Photo upload denied (storage/unauthorized). Enable Firebase Storage (Blaze plan) and publish storage.rules in Firebase Console.'
+    case 'storage/quota-exceeded':
+      return hi
+        ? 'Firebase Storage की सीमा पूरी हो गई है।'
+        : 'Firebase Storage quota has been exceeded.'
+    case 'storage/canceled':
+      return hi
+        ? 'फोटो अपलोड रद्द कर दिया गया।'
+        : 'Photo upload was canceled.'
+    case 'storage/retry-limit-exceeded':
+      return hi
+        ? 'नेटवर्क धीमा है — अपलोड पूरा नहीं हो सका। कृपया दोबारा कोशिश करें।'
+        : 'Network timed out while uploading. Please try again.'
     case 'permission-denied':
       return hi
         ? 'Firestore अनुमति अस्वीकृत (permission-denied)। कृपया Firestore Database बनाएं और firestore.rules deploy करें।'

@@ -12,6 +12,8 @@ export interface PublicWorkerProfile {
   panchayatSamiti: string
   gramPanchayat: string
   blueTick: boolean
+  photoURL?: string
+  galleryUrls?: string[]
   createdAt?: Timestamp
   updatedAt?: Timestamp
 }
@@ -33,6 +35,8 @@ export interface PrivateUserProfile {
   gramPanchayat: string
   plan: 'free' | 'pro'
   blueTick: boolean
+  photoURL?: string
+  galleryUrls?: string[]
   createdAt?: Timestamp
   updatedAt?: Timestamp
 }

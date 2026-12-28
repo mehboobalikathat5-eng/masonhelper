@@ -1,0 +1,26 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Public read for worker profile & work gallery photos.
+    // Writes are restricted to the authenticated owner, image MIME types only,
+    // and maximum 2 MB per file. Deletes are restricted to the owner.
+    match /workers/{uid}/{allPaths=**} {
+      allow read: if true;
+
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource != null
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+
+      allow delete: if request.auth != null
+        && request.auth.uid == uid;
+    }
+
+    // Default deny all other paths.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
