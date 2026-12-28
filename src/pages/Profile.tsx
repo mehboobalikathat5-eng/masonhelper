@@ -693,7 +693,7 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
       <p className="flex min-w-0 items-start gap-2 rounded-md border border-border p-4 text-sm leading-relaxed text-muted-foreground">
         <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         {worker && !worker.isDemo
-          ? (hi ? 'यह प्रोफ़ाइल, रेटिंग, Blue Tick आवेदन, फोटो अपलोड और SMS OTP सभी ऐप में जुड़े हैं। निजी फ़ोन/ईमेल सुरक्षित हैं। (स्थायी फोटो अपलोड और SMS OTP के लिए Firebase Console में Blaze plan, Storage rules, और Phone Auth चालू होना आवश्यक है।)' : 'Profile, ratings, Blue Tick requests, photo uploads and SMS OTP are all wired in this app. Private phone/email remain protected. (Permanent photos and SMS OTP require the Firebase Blaze plan, Storage rules, and Phone Auth enabled in Firebase Console.)')
+          ? (hi ? 'यह प्रोफ़ाइल सुरक्षित रूप से Cloud Firestore से लोड हुई है। निजी फ़ोन नंबर और ईमेल सुरक्षा नियमों से सुरक्षित हैं।' : 'This profile is loaded securely from Cloud Firestore. Private phone number and email remain protected by security rules.')
           : worker?.isDemo
             ? (hi ? 'यह नमूना प्रोफ़ाइल है। असली कारीगर प्रोफ़ाइल पंजीकरण के बाद Cloud Firestore से लोड होती हैं।' : 'This is a sample profile. Real worker profiles load from Cloud Firestore after registration.')
             : (hi ? 'असली कारीगर प्रोफ़ाइल Cloud Firestore से लोड होती हैं। लॉगिन करने के बाद आप अपनी जानकारी /edit-profile से जोड़ या बदल सकते हैं।' : 'Real worker profiles load from Cloud Firestore. After signing in, you can add or update your details at /edit-profile.')}

@@ -469,7 +469,7 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
                 className="min-h-11"
                 placeholder={hi ? '9876543210' : '9876543210'}
               />
-              <p className="text-xs text-muted-foreground">{hi ? '10 अंकों का भारतीय नंबर लिखने पर +91 अपने आप जुड़ जाएगा। (SMS OTP के लिए Firebase Blaze plan आवश्यक है।)' : 'A 10-digit Indian number automatically uses +91. (SMS OTP requires the Firebase Blaze plan.)'}</p>
+              <p className="text-xs text-muted-foreground">{hi ? '10 अंकों का भारतीय नंबर लिखने पर +91 अपने आप जुड़ जाएगा।' : 'A 10-digit Indian number automatically uses +91.'}</p>
             </div>
             {confirmationResult && (
               <div className="grid gap-2">
