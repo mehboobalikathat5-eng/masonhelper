@@ -549,13 +549,15 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
                 {/* Top Angled Navy + Cyan Header */}
                 <div className="relative h-[7.75rem] w-full shrink-0 overflow-hidden bg-white">
                   <svg viewBox="0 0 400 130" preserveAspectRatio="none" className="absolute inset-0 size-full" aria-hidden="true">
-                    {/* Vivid Cyan ribbon on right */}
-                    <path d="M235 0 H400 V42 L310 104 H220 Z" fill="#00A8C8" />
-                    {/* Deep Navy sweeping banner */}
-                    <path d="M0 0 H352 L276 82 Q256 102 222 102 H0 Z" fill="#07243D" />
+                    {/* Vivid Cyan diagonal ribbon along right & bottom-right edge */}
+                    <path d="M220 0 H400 V64 L322 108 H200 Z" fill="#00A8C8" />
+                    {/* Deep Navy sweeping banner giving Brand plenty of solid dark background */}
+                    <path d="M0 0 H376 L316 84 Q298 104 264 104 H0 Z" fill="#07243D" />
                   </svg>
-                  <div className="relative z-10 px-6 pt-6">
-                    <Brand light />
+                  <div className="relative z-10 px-5 pt-5">
+                    <span className="inline-block origin-left scale-[0.88]">
+                      <Brand light />
+                    </span>
                   </div>
                 </div>
 
@@ -630,12 +632,12 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
                 <div className="relative mt-auto h-[4.5rem] w-full shrink-0 overflow-hidden bg-white">
                   <svg viewBox="0 0 400 76" preserveAspectRatio="none" className="absolute inset-0 size-full" aria-hidden="true">
                     {/* Cyan accent left */}
-                    <path d="M0 16 H95 L165 76 H0 Z" fill="#00A8C8" />
-                    {/* Deep Navy sweeping right */}
-                    <path d="M128 76 L190 22 Q208 8 238 8 H400 V76 Z" fill="#07243D" />
+                    <path d="M0 28 H38 L78 76 H0 Z" fill="#00A8C8" />
+                    {/* Deep Navy sweeping right with crisp white diagonal separator */}
+                    <path d="M88 76 L122 22 Q134 8 158 8 H400 V76 Z" fill="#07243D" />
                   </svg>
-                  <div className="relative z-10 flex h-full items-end justify-end px-6 pb-4">
-                    <span className="font-display text-sm font-semibold tracking-wider text-white">
+                  <div className="relative z-10 flex h-full items-end justify-end px-5 pb-3.5">
+                    <span className="font-display text-[0.8rem] font-semibold tracking-[0.04em] text-white sm:text-[0.86rem]">
                       www.masonhelpernearby.site
                     </span>
                   </div>

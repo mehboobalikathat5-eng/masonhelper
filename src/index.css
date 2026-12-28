@@ -111,9 +111,15 @@
     display: block;
     width: 100%;
     height: clamp(17rem, 38vw, 32rem);
-    object-fit: cover;
+    overflow: hidden;
     border-radius: var(--radius-panel);
     box-shadow: var(--shadow);
+  }
+  .hero-photo img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
   .photo-note { margin-top: 0.6rem; color: var(--muted-foreground); font-size: 0.8rem; text-align: right; }
   .eyebrow {
