@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useSiteLanguage } from '@/App'
 import { auth, db, getFirebaseErrorMessage } from '@/lib/firebase'
+import { formatDistrict } from '@/lib/locations'
 import { getTradeLabel, type BlueTickRequest, type PublicWorkerProfile } from '@/lib/workers'
 
 export default function Admin({ language }: { language: 'hi' | 'en' }) {
@@ -182,7 +183,7 @@ export default function Admin({ language }: { language: 'hi' | 'en' }) {
     if (!q) return true
     return (
       worker.nameLower.includes(q) ||
-      worker.district.toLocaleLowerCase().includes(q) ||
+      formatDistrict(worker.district).toLocaleLowerCase().includes(q) ||
       worker.trade.toLocaleLowerCase().includes(q)
     )
   })
@@ -265,7 +266,7 @@ export default function Admin({ language }: { language: 'hi' | 'en' }) {
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <Link to={`/profile/${req.uid}`} className="font-semibold underline-offset-4 hover:underline">{req.workerName}</Link>
-                            <p className="text-sm text-muted-foreground">{getTradeLabel(req.trade, hi)} · {req.district}</p>
+                            <p className="text-sm text-muted-foreground">{getTradeLabel(req.trade, hi)} · {formatDistrict(req.district)}</p>
                             <p className="mt-1 text-sm"><span className="font-medium">₹{req.amountInr}</span> · {hi ? 'रेफरेंस:' : 'Ref:'} <code className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs">{req.paymentRef}</code></p>
                           </div>
                           <span className={`rounded-full px-3 py-1 text-xs font-semibold ${req.status === 'approved' ? 'bg-primary/15 text-foreground' : req.status === 'rejected' ? 'bg-destructive/15 text-destructive' : 'bg-secondary text-foreground'}`}>
@@ -315,7 +316,7 @@ export default function Admin({ language }: { language: 'hi' | 'en' }) {
                               <span>{worker.name}</span>
                               {worker.blueTick && <BadgeCheck className="size-4 text-[var(--blue-tick)]" aria-label={hi ? 'सत्यापित ब्लू टिक' : 'Verified Blue Tick'} />}
                             </Link>
-                            <p className="text-sm text-muted-foreground">{getTradeLabel(worker.trade, hi)} · {worker.gramPanchayat}, {worker.district}</p>
+                            <p className="text-sm text-muted-foreground">{getTradeLabel(worker.trade, hi)} · {worker.gramPanchayat}, {formatDistrict(worker.district)}</p>
                           </div>
                           <Button type="button" variant={worker.blueTick ? 'outline' : 'default'} className="min-h-11" disabled={busyId === worker.uid} onClick={() => void toggleWorkerBlueTick(worker)}>
                             {worker.blueTick ? (hi ? 'Blue Tick हटाएँ' : 'Remove Blue Tick') : (hi ? 'Blue Tick दें' : 'Grant Blue Tick')}

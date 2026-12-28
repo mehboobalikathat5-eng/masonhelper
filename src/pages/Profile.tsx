@@ -20,13 +20,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { auth, db, getFirebaseErrorMessage, storage } from '@/lib/firebase'
 import { compressImage } from '@/lib/images'
+import { formatDistrict } from '@/lib/locations'
 import { getTradeLabel, type BlueTickRequest, type PublicWorkerProfile } from '@/lib/workers'
 
 type DemoWorker = { name: string; trade: 'Mason' | 'Helper' | 'Contractor'; state: string; district: string; panchayatSamiti: string; gramPanchayat: string }
 const demoWorkers: Record<string, DemoWorker> = {
-  'ravi-kumar': { name: 'Ravi Kumar (रवि कुमार)', trade: 'Mason', state: 'Rajasthan (राजस्थान)', district: 'Bhilwara (भीलवाड़ा)', panchayatSamiti: 'Asind (आसीन्द)', gramPanchayat: 'Barana (बराणा)' },
-  'mohan-singh': { name: 'Mohan Singh (मोहन सिंह)', trade: 'Helper', state: 'Rajasthan (राजस्थान)', district: 'Bhilwara (भीलवाड़ा)', panchayatSamiti: 'Asind (आसीन्द)', gramPanchayat: 'Sulwada (सुलवाड़ा)' },
-  'suresh-yadav': { name: 'Suresh Yadav (सुरेश यादव)', trade: 'Contractor', state: 'Rajasthan (राजस्थान)', district: 'Bhilwara (भीलवाड़ा)', panchayatSamiti: 'Kareda (करेड़ा)', gramPanchayat: 'Thana (थाणा)' }
+  'ravi-kumar': { name: 'Ravi Kumar (रवि कुमार)', trade: 'Mason', state: 'Rajasthan (राजस्थान)', district: 'भीलवाड़ा (Bhilwara)', panchayatSamiti: 'Asind (आसीन्द)', gramPanchayat: 'Barana (बराणा)' },
+  'mohan-singh': { name: 'Mohan Singh (मोहन सिंह)', trade: 'Helper', state: 'Rajasthan (राजस्थान)', district: 'भीलवाड़ा (Bhilwara)', panchayatSamiti: 'Asind (आसीन्द)', gramPanchayat: 'Sulwada (सुलवाड़ा)' },
+  'suresh-yadav': { name: 'Suresh Yadav (सुरेश यादव)', trade: 'Contractor', state: 'Rajasthan (राजस्थान)', district: 'भीलवाड़ा (Bhilwara)', panchayatSamiti: 'Kareda (करेड़ा)', gramPanchayat: 'Thana (थाणा)' }
 }
 const tradeHindi: Record<DemoWorker['trade'], string> = { Mason: 'राजमिस्त्री', Helper: 'बेलदार', Contractor: 'ठेकेदार' }
 
@@ -458,7 +459,7 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
     ? [
         ['ID No', workerIdLabel],
         [hi ? 'राज्य' : 'State', worker.state],
-        [hi ? 'ज़िला' : 'District', worker.district],
+        [hi ? 'ज़िला' : 'District', formatDistrict(worker.district)],
         [hi ? 'समिति' : 'Samiti', worker.panchayatSamiti],
         [hi ? 'ग्राम' : 'Gram', worker.gramPanchayat],
         [hi ? 'ईमेल' : 'Email', hi ? 'सुरक्षित (निजी)' : 'Protected (private)'],

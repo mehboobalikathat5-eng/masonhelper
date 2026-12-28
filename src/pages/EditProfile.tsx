@@ -413,7 +413,7 @@ export default function EditProfile({ language }: { language: 'hi' | 'en' }) {
                     <select id="ep-district" required value={district} onChange={event => { setDistrict(event.target.value); setSamiti(''); setGramPanchayat('') }} className="min-h-11 rounded-md border border-input bg-background px-3">
                       <option value="">{hi ? 'ज़िला चुनें' : 'Choose district'}</option>
                       {RAJASTHAN_DISTRICT_OPTIONS.map(([hindi, english]) => (
-                        <option key={english} value={hindi}>{hi ? hindi : english}</option>
+                        <option key={english} value={hindi}>{`${hindi} (${english})`}</option>
                       ))}
                     </select>
                   </div>

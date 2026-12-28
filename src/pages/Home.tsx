@@ -9,6 +9,7 @@ import { Brand } from '@/components/Brand'
 import { PhotoCredits } from '@/components/PhotoCredits'
 import { XMark } from '@/components/icons/XMark'
 import { db, getFirebaseErrorMessage } from '@/lib/firebase'
+import { formatDistrict } from '@/lib/locations'
 import { getTradeLabel, normalizeLocationKey, type PublicWorkerProfile } from '@/lib/workers'
 
 const states = [
@@ -203,7 +204,7 @@ export default function Home() {
           </Select></div>
           <div className="search-field"><Label htmlFor="district-select">{hi ? 'ज़िला' : 'District'}</Label>
           <Select value={selectedDistrict} disabled={!state} onValueChange={value => { setSelectedDistrict(value); setSelectedSamiti(''); setSelectedGramPanchayat(''); setSearchMessage(''); setSearchError(''); setAreaResults([]) }}>
-            <SelectTrigger id="district-select" className="min-h-11 w-full"><SelectValue placeholder={hi ? 'ज़िला चुनें' : 'Choose a district'} /></SelectTrigger><SelectContent>{districts.map(item => <SelectItem key={item} value={item}>{hi ? item : (locations[state as keyof typeof locations].districts as Record<string, { english: string }>)[item].english}</SelectItem>)}</SelectContent>
+            <SelectTrigger id="district-select" className="min-h-11 w-full"><SelectValue placeholder={hi ? 'ज़िला चुनें' : 'Choose a district'} /></SelectTrigger><SelectContent>{districts.map(item => <SelectItem key={item} value={item}>{formatDistrict(item)}</SelectItem>)}</SelectContent>
           </Select></div>
           <div className="search-field"><Label htmlFor="samiti-select">{hi ? 'पंचायत समिति' : 'Panchayat Samiti'}</Label>
           <Select value={selectedSamiti} disabled={!selectedDistrict || !Object.keys(availableSamitis).length} onValueChange={value => { setSelectedSamiti(value); setSelectedGramPanchayat(''); setSearchMessage(''); setSearchError(''); setAreaResults([]) }}>
@@ -226,7 +227,7 @@ export default function Home() {
                 )}
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 font-semibold"><span className="truncate">{worker.name}</span>{worker.blueTick && <BadgeCheck className="size-4 shrink-0 text-[var(--blue-tick)]" aria-label={hi ? 'सत्यापित ब्लू टिक' : 'Verified Blue Tick'} />}</span>
-                  <span className="block text-sm text-muted-foreground">{getTradeLabel(worker.trade, hi)} · {worker.gramPanchayat}, {worker.district}</span>
+                  <span className="block text-sm text-muted-foreground">{getTradeLabel(worker.trade, hi)} · {worker.gramPanchayat}, {formatDistrict(worker.district)}</span>
                 </span>
                 <ArrowRight className="ml-auto size-5 shrink-0" aria-hidden="true" />
               </Link>
@@ -249,7 +250,7 @@ export default function Home() {
                   )}
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5 font-semibold"><span className="truncate">{worker.name}</span>{worker.blueTick && <BadgeCheck className="size-4 shrink-0 text-[var(--blue-tick)]" aria-label={hi ? 'सत्यापित ब्लू टिक' : 'Verified Blue Tick'} />}</span>
-                    <span className="block text-sm text-muted-foreground">{getTradeLabel(worker.trade, hi)} · {worker.district}</span>
+                    <span className="block text-sm text-muted-foreground">{getTradeLabel(worker.trade, hi)} · {formatDistrict(worker.district)}</span>
                   </span>
                   <ArrowRight className="ml-auto size-5 shrink-0" aria-hidden="true" />
                 </Link>
