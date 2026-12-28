@@ -182,7 +182,7 @@ export default function Home() {
       <nav className={menuOpen ? 'header-nav open' : 'header-nav'} aria-label={hi ? 'मुख्य नेविगेशन' : 'Main navigation'}>
         <Link to="/sign-in?mode=login" className="auth-pill">{hi ? 'लॉगिन' : 'Login'}</Link>
         <Link to="/sign-in?mode=register" className="register-now-link auth-pill">{hi ? 'पंजीकरण करें' : 'Register'}</Link>
-        <label className="flex min-h-11 items-center gap-2 text-sm font-medium"><span>{hi ? 'भाषा' : 'Language'}</span><select aria-label={hi ? 'भाषा चुनें' : 'Choose language'} value={language} onChange={event => setLanguage(event.target.value as 'hi' | 'en')} className="min-h-11 rounded-md border border-input bg-background px-3"><option value="hi">हिंदी</option><option value="en">English</option></select></label>
+        <label className="flex min-h-11 items-center gap-2 text-sm font-medium"><span>{hi ? 'भाषा' : 'Language'}</span><select aria-label={hi ? 'भाषा चुनें' : 'Choose language'} value={language} onChange={event => setLanguage(event.target.value as 'hi' | 'en')} className="min-h-11 rounded-full border border-input bg-card px-4 text-sm font-medium text-foreground"><option value="hi">हिंदी</option><option value="en">English</option></select></label>
       </nav>
     </header>
     <main>
@@ -235,7 +235,7 @@ export default function Home() {
         )}
         <div className="mt-8 border-t border-border pt-6">
           <Label htmlFor="profile-search" className="text-base font-semibold text-foreground">{hi ? 'कारीगर का नाम खोजें' : 'Search a worker by name'}</Label>
-          <input id="profile-search" type="search" value={profileSearch} onChange={event => setProfileSearch(event.target.value)} placeholder={hi ? 'नाम लिखें, जैसे Ravi Kumar' : 'Enter a name, e.g. Ravi Kumar'} className="mt-2 min-h-11 w-full rounded-md border border-input bg-background px-3 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
+          <input id="profile-search" type="search" value={profileSearch} onChange={event => setProfileSearch(event.target.value)} placeholder={hi ? 'नाम लिखें, जैसे Ravi Kumar' : 'Enter a name, e.g. Ravi Kumar'} className="mt-2 min-h-11 w-full rounded-full border border-input bg-card px-4 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
           {nameSearching && <p className="mt-3 text-sm text-muted-foreground" role="status">{hi ? 'Firebase में खोज रहे हैं…' : 'Searching Firebase…'}</p>}
           {nameSearchError && <p className="mt-3 text-sm text-destructive" role="alert">{nameSearchError}</p>}
           {nameResults.length > 0 && (
@@ -264,8 +264,19 @@ export default function Home() {
       </section>
       <section className="trades-section"><div className="trades-heading"><h2>{hi ? 'काम चुनें' : 'Choose a trade'}</h2><p>{hi ? 'काम पर टैप करें—वह खोज फ़ॉर्म में अपने आप चुन जाएगा।' : 'Tap a trade to select it in the search form.'}</p></div><div className="trade-grid">{workCategories.map((item, index) => <button type="button" className="trade-card min-h-11 text-left" key={item.english} onClick={() => { setTrade(item.english); setState(''); setSelectedDistrict(''); setSelectedSamiti(''); setSelectedGramPanchayat(''); setSearchMessage(''); setSearchError(''); setAreaResults([]); document.getElementById('search')?.scrollIntoView({ behavior: 'smooth' }); window.setTimeout(() => document.getElementById('trade-select')?.focus(), 250) }}><img src={item.image} width="1200" height="800" alt={hi ? (item.alt ?? `${item.hindi} के काम का दृश्य`) : (item.alt ? item.english : `${item.english} work in progress`)} loading="lazy" /><div><span className="font-bold">{index + 1}. {item.hindi}</span><h3 className="font-bold">{item.english}</h3><span className="trade-link text-center">{hi ? 'काम चुनें' : 'Select this trade'} <ArrowRight size={16} /></span></div></button>)}</div></section>
     </main>
-    <footer className="site-footer"><Brand /><div className="footer-links"><Link className="auth-pill footer-auth-pill" to="/sign-in">{hi ? 'लॉगिन' : 'Login'}</Link><Link className="auth-pill footer-auth-pill" to="/sign-in">{hi ? 'अभी पंजीकरण करें' : 'Register Now'}</Link></div><nav aria-label={hi ? 'सोशल मीडिया लिंक' : 'Social media links'} className="flex items-center gap-3"><a href="#facebook-link-to-be-added" aria-label="Facebook (link to be added)" title="Facebook link to be added" className="grid size-11 place-items-center rounded-md border border-border text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><img src="/images/facebook-footer.webp" width="2048" height="2048" alt="Facebook logo" className="size-5 object-contain" /></a><a href="#instagram-link-to-be-added" aria-label="Instagram (link to be added)" title="Instagram link to be added" className="grid size-11 place-items-center rounded-md border border-border text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><img src="/images/instagram-footer.webp" width="1331" height="1330" alt="Instagram logo" className="size-5 object-contain" /></a><a href="#x-link-to-be-added" aria-label="X (link to be added)" title="X link to be added" className="grid size-11 place-items-center rounded-md border border-border text-foreground transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><XMark className="size-5" aria-label="X" /></a></nav><p className="text-left text-sm font-bold">© 2026 Mason &amp; Helper.</p>
-    <div className="photo-credits-bar"><PhotoCredits /></div>
+    <footer className="site-footer">
+      <Brand light />
+      <div className="footer-links">
+        <Link className="auth-pill footer-auth-pill" to="/sign-in?mode=login">{hi ? 'लॉगिन' : 'Login'}</Link>
+        <Link className="auth-pill footer-auth-pill" to="/sign-in?mode=register">{hi ? 'अभी पंजीकरण करें' : 'Register Now'}</Link>
+      </div>
+      <nav aria-label={hi ? 'सोशल मीडिया लिंक' : 'Social media links'} className="flex items-center gap-3">
+        <a href="#facebook-link-to-be-added" aria-label="Facebook (link to be added)" title="Facebook link to be added" className="grid size-11 place-items-center rounded-full border border-white/25 bg-white/10 transition-colors hover:border-[var(--brand-cyan)] hover:bg-[var(--brand-cyan)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-cyan)]"><img src="/images/facebook-footer.webp" width="2048" height="2048" alt="Facebook logo" className="size-5 rounded-full object-contain" /></a>
+        <a href="#instagram-link-to-be-added" aria-label="Instagram (link to be added)" title="Instagram link to be added" className="grid size-11 place-items-center rounded-full border border-white/25 bg-white/10 transition-colors hover:border-[var(--brand-cyan)] hover:bg-[var(--brand-cyan)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-cyan)]"><img src="/images/instagram-footer.webp" width="1331" height="1330" alt="Instagram logo" className="size-5 rounded-full object-contain" /></a>
+        <a href="#x-link-to-be-added" aria-label="X (link to be added)" title="X link to be added" className="grid size-11 place-items-center rounded-full border border-white/25 bg-white/10 text-white transition-colors hover:border-[var(--brand-cyan)] hover:bg-[var(--brand-cyan)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-cyan)]"><XMark className="size-5" aria-label="X" /></a>
+      </nav>
+      <p className="text-left text-sm font-semibold text-white/90">© 2026 Mason &amp; Helper · www.masonhelpernearby.site</p>
     </footer>
+    <div className="photo-credits-bar"><PhotoCredits /></div>
   </div>
 }

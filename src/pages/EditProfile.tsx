@@ -292,7 +292,7 @@ export default function EditProfile({ language }: { language: 'hi' | 'en' }) {
           <div className="flex items-center gap-3">
             <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
               <span className="sr-only">{hi ? 'भाषा चुनें' : 'Choose language'}</span>
-              <select aria-label={hi ? 'भाषा चुनें' : 'Choose language'} value={language} onChange={event => setLanguage(event.target.value as 'hi' | 'en')} className="min-h-11 rounded-md border border-input bg-background px-3">
+              <select aria-label={hi ? 'भाषा चुनें' : 'Choose language'} value={language} onChange={event => setLanguage(event.target.value as 'hi' | 'en')} className="min-h-11 rounded-full border border-input bg-card px-4 text-sm font-medium text-foreground">
                 <option value="hi">हिंदी</option>
                 <option value="en">English</option>
               </select>
