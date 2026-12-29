@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { collection, getDocs, limit, orderBy, query, startAt, endAt, where } from 'firebase/firestore'
+import { onAuthStateChanged, type User } from 'firebase/auth'
+import { collection, doc, getDoc, getDocs, limit, orderBy, query, startAt, endAt, where } from 'firebase/firestore'
 import { ArrowRight, BadgeCheck, Menu, X } from 'lucide-react'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -8,7 +9,7 @@ import { useSiteLanguage } from '@/App'
 import { Brand } from '@/components/Brand'
 import { PhotoCredits } from '@/components/PhotoCredits'
 import { XMark } from '@/components/icons/XMark'
-import { db, getFirebaseErrorMessage } from '@/lib/firebase'
+import { auth, db, getFirebaseErrorMessage } from '@/lib/firebase'
 import { formatDistrict } from '@/lib/locations'
 import { getTradeLabel, normalizeLocationKey, type PublicWorkerProfile } from '@/lib/workers'
 
@@ -85,12 +86,73 @@ export default function Home() {
   const [selectedSamiti, setSelectedSamiti] = useState('')
   const [selectedGramPanchayat, setSelectedGramPanchayat] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [currentUser, setCurrentUser] = useState<User | null>(null)
+  const [headerProfile, setHeaderProfile] = useState<{ firstName: string; initials: string; photoURL: string } | null>(null)
+  const [headerPhotoFailed, setHeaderPhotoFailed] = useState(false)
   const hi = language === 'hi'
   const districts = Object.keys(locations[state as keyof typeof locations]?.districts ?? {})
   const samitis = (locations[state as keyof typeof locations]?.districts as Record<string, { samitis: Record<string, readonly string[]> }> | undefined)?.[selectedDistrict]?.samitis ?? {}
   const barmerSamitis = (selectedDistrict === 'बाड़मेर' ? barmerPanchayatSamitis : {}) as Record<string, readonly string[]>
   const availableSamitis = { ...samitis, ...barmerSamitis }
   const gramPanchayats = availableSamitis[selectedSamiti] ?? []
+
+  useEffect(() => {
+    let active = true
+    const unsubscribe = onAuthStateChanged(auth, async user => {
+      if (!active) return
+      setCurrentUser(user)
+      setHeaderPhotoFailed(false)
+      if (!user) {
+        setHeaderProfile(null)
+        return
+      }
+      const makeProfileMeta = (rawName: string, photoURL: string) => {
+        const cleaned = rawName.trim()
+        const parts = cleaned.split(/\s+/).filter(Boolean)
+        const firstName = parts[0] || ''
+        const initials =
+          parts.length >= 2
+            ? `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase()
+            : (firstName.slice(0, 2) || 'ME').toUpperCase()
+        return { firstName, initials, photoURL: photoURL.trim() }
+      }
+      const authFallbackName =
+        user.displayName?.trim() ||
+        user.email?.split('@')[0]?.trim() ||
+        ''
+      const authMeta = makeProfileMeta(authFallbackName, user.photoURL ?? '')
+      setHeaderProfile(authMeta)
+      try {
+        const workerSnap = await getDoc(doc(db, 'workers', user.uid))
+        if (!active) return
+        if (workerSnap.exists()) {
+          const data = workerSnap.data() as Partial<PublicWorkerProfile>
+          const resolvedName = (data.name ?? '').trim() || authFallbackName
+          const resolvedPhoto = (data.photoURL ?? '').trim() || (user.photoURL ?? '')
+          setHeaderPhotoFailed(false)
+          setHeaderProfile(makeProfileMeta(resolvedName, resolvedPhoto))
+          return
+        }
+        const userSnap = await getDoc(doc(db, 'users', user.uid))
+        if (!active || !userSnap.exists()) return
+        const uData = userSnap.data() as { firstName?: string; name?: string; photoURL?: string }
+        const resolvedName = (uData.firstName ?? uData.name ?? '').trim() || authFallbackName
+        const resolvedPhoto = (uData.photoURL ?? '').trim() || (user.photoURL ?? '')
+        setHeaderPhotoFailed(false)
+        setHeaderProfile(makeProfileMeta(resolvedName, resolvedPhoto))
+      } catch {
+        // Keep Firebase Auth fallback silently when offline or profile doc is not yet created.
+      }
+    })
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [])
+
+  const headerFirstName = headerProfile?.firstName || (hi ? 'प्रोफ़ाइल' : 'Profile')
+  const headerInitials = headerProfile?.initials || 'ME'
+  const headerPhotoUrl = headerProfile?.photoURL || ''
 
   useEffect(() => {
     const term = profileSearch.trim().toLocaleLowerCase()
@@ -178,13 +240,48 @@ export default function Home() {
 
   return <div className="home-page">
     <header className="site-header">
-      <Link to="/" aria-label={hi ? 'Mason & Helper का होम पेज' : 'Mason & Helper home'}><Brand /></Link>
-      <button className="menu-toggle" aria-label={menuOpen ? (hi ? 'मेन्यू बंद करें' : 'Close menu') : (hi ? 'मेन्यू खोलें' : 'Open menu')} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
-      <nav className={menuOpen ? 'header-nav open' : 'header-nav'} aria-label={hi ? 'मुख्य नेविगेशन' : 'Main navigation'}>
-        <Link to="/sign-in?mode=login" className="auth-pill">{hi ? 'लॉगिन' : 'Login'}</Link>
-        <Link to="/sign-in?mode=register" className="register-now-link auth-pill">{hi ? 'पंजीकरण करें' : 'Register'}</Link>
-        <label className="flex min-h-11 items-center gap-2 text-sm font-medium"><span>{hi ? 'भाषा' : 'Language'}</span><select aria-label={hi ? 'भाषा चुनें' : 'Choose language'} value={language} onChange={event => setLanguage(event.target.value as 'hi' | 'en')} className="min-h-11 rounded-full border border-input bg-card px-4 text-sm font-medium text-foreground"><option value="hi">हिंदी</option><option value="en">English</option></select></label>
-      </nav>
+      <Link to="/" className="site-header-brand" aria-label={hi ? 'Mason & Helper का होम पेज' : 'Mason & Helper home'}><Brand /></Link>
+      <div className="site-header-actions">
+        {currentUser && (
+          <Link
+            to={`/profile/${currentUser.uid}`}
+            className="profile-header-chip"
+            aria-label={hi ? `${headerFirstName} की प्रोफ़ाइल खोलें` : `Open ${headerFirstName}'s profile`}
+            title={hi ? 'मेरी पूरी प्रोफ़ाइल देखें' : 'View my full profile'}
+          >
+            {headerPhotoUrl && !headerPhotoFailed ? (
+              <img
+                src={headerPhotoUrl}
+                width="34"
+                height="34"
+                alt={headerFirstName}
+                className="profile-header-avatar"
+                referrerPolicy="no-referrer"
+                onError={() => setHeaderPhotoFailed(true)}
+              />
+            ) : (
+              <span className="profile-header-avatar profile-header-initials" aria-hidden="true">
+                {headerInitials}
+              </span>
+            )}
+            <span className="profile-header-name">{headerFirstName}</span>
+          </Link>
+        )}
+        <button className="menu-toggle" aria-label={menuOpen ? (hi ? 'मेन्यू बंद करें' : 'Close menu') : (hi ? 'मेन्यू खोलें' : 'Open menu')} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
+        <nav className={menuOpen ? 'header-nav open' : 'header-nav'} aria-label={hi ? 'मुख्य नेविगेशन' : 'Main navigation'}>
+          {!currentUser ? (
+            <>
+              <Link to="/sign-in?mode=login" className="auth-pill">{hi ? 'लॉगिन' : 'Login'}</Link>
+              <Link to="/sign-in?mode=register" className="register-now-link auth-pill">{hi ? 'पंजीकरण करें' : 'Register'}</Link>
+            </>
+          ) : (
+            <Link to={`/profile/${currentUser.uid}`} className="auth-pill md:hidden" onClick={() => setMenuOpen(false)}>
+              {hi ? 'मेरी प्रोफ़ाइल' : 'My Profile'}
+            </Link>
+          )}
+          <label className="flex min-h-11 items-center gap-2 text-sm font-medium"><span>{hi ? 'भाषा' : 'Language'}</span><select aria-label={hi ? 'भाषा चुनें' : 'Choose language'} value={language} onChange={event => setLanguage(event.target.value as 'hi' | 'en')} className="min-h-11 rounded-full border border-input bg-card px-4 text-sm font-medium text-foreground"><option value="hi">हिंदी</option><option value="en">English</option></select></label>
+        </nav>
+      </div>
     </header>
     <main>
     <section className="hero">
