@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router'
-import { onAuthStateChanged, type User } from 'firebase/auth'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth'
 import {
   collection,
   doc,
@@ -13,11 +13,11 @@ import {
 } from 'firebase/firestore'
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage'
 import { useSiteLanguage } from '@/App'
-import { ArrowLeft, BadgeCheck, Camera, Check, LockKeyhole, Pencil, Phone, Share2, Star, Trash2 } from 'lucide-react'
+import { ArrowLeft, Camera, LockKeyhole, LogOut, Pencil, Phone, Share2, Star, Trash2 } from 'lucide-react'
 import { Brand } from '@/components/Brand'
+import { VerificationTick } from '@/components/VerificationTick'
+import { VerifyTickModal } from '@/components/VerifyTickModal'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { auth, db, getFirebaseErrorMessage, storage } from '@/lib/firebase'
 import { compressImage } from '@/lib/images'
 import { formatDistrict } from '@/lib/locations'
@@ -33,6 +33,7 @@ const tradeHindi: Record<DemoWorker['trade'], string> = { Mason: 'राजम�
 
 export default function Profile({ language }: { language: 'hi' | 'en' }) {
   const hi = language === 'hi'
+  const navigate = useNavigate()
   const { username = '' } = useParams()
   const demoWorker = demoWorkers[username]
   const [currentUser, setCurrentUser] = useState<User | null>(null)
@@ -46,11 +47,9 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
   const [ratingCount, setRatingCount] = useState(0)
   const [ratingBusy, setRatingBusy] = useState(false)
 
-  // Real Blue Tick request state (₹399 manual UPI verification -> Admin approval)
+  // Real Gold/Blue Tick purchase state (₹399 Razorpay / UPI verification)
   const [blueTickReq, setBlueTickReq] = useState<BlueTickRequest | null>(null)
-  const [showBlueTickForm, setShowBlueTickForm] = useState(false)
-  const [paymentRef, setPaymentRef] = useState('')
-  const [requestBusy, setRequestBusy] = useState(false)
+  const [showVerifyModal, setShowVerifyModal] = useState(false)
 
   // Permanent Firebase Storage photo state (plus local preview fallback for demo profiles)
   const [demoProfilePhoto, setDemoProfilePhoto] = useState('')
@@ -64,6 +63,16 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
   const [notice, setNotice] = useState('')
   const { setLanguage } = useSiteLanguage()
   const isOwnProfile = Boolean(currentUser && username && currentUser.uid === username)
+
+  async function handleLogout() {
+    try {
+      await signOut(auth)
+      setShowVerifyModal(false)
+      navigate('/')
+    } catch (error) {
+      setNotice(getFirebaseErrorMessage(error, hi))
+    }
+  }
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, setCurrentUser)
@@ -144,9 +153,7 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
       .then(snapshot => {
         if (!active) return
         if (snapshot.exists()) {
-          const reqData = snapshot.data() as BlueTickRequest
-          setBlueTickReq(reqData)
-          setPaymentRef(reqData.paymentRef ?? '')
+          setBlueTickReq(snapshot.data() as BlueTickRequest)
         } else {
           setBlueTickReq(null)
         }
@@ -263,71 +270,6 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
       setNotice(getFirebaseErrorMessage(error, hi))
     } finally {
       setRatingBusy(false)
-    }
-  }
-
-  async function submitBlueTickRequest(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!worker || worker.isDemo) {
-      setNotice(hi ? '₹399 Blue Tick आवेदन केवल असली पंजीकृत प्रोफ़ाइल के लिए उपलब्ध है।' : '₹399 Blue Tick verification is only available for real registered profiles.')
-      return
-    }
-    if (!currentUser || !isOwnProfile) {
-      setNotice(hi ? 'Blue Tick आवेदन केवल प्रोफ़ाइल मालिक लॉगिन करके कर सकता है।' : 'Only the signed-in profile owner can submit a Blue Tick request.')
-      return
-    }
-    const cleanRef = paymentRef.trim()
-    if (cleanRef.length < 6 || cleanRef.length > 80) {
-      setNotice(hi ? 'कृपया सही UPI / UTR / भुगतान रेफरेंस नंबर (कम से कम 6 अक्षर) दर्ज करें।' : 'Please enter a valid UPI / UTR payment reference (at least 6 characters).')
-      return
-    }
-    // Note: Automated Razorpay/UPI verification should verify HMAC signatures on a
-    // trusted server endpoint / Cloud Function before setting blueTick: true.
-    setRequestBusy(true)
-    setNotice('')
-    try {
-      const reqRef = doc(db, 'blueTickRequests', currentUser.uid)
-      if (blueTickReq && (blueTickReq.status === 'pending' || blueTickReq.status === 'rejected')) {
-        await updateDoc(reqRef, {
-          workerName: worker.name,
-          trade: worker.tradeRaw,
-          district: worker.district,
-          paymentRef: cleanRef,
-          status: 'pending',
-          updatedAt: serverTimestamp(),
-        })
-      } else {
-        await setDoc(reqRef, {
-          uid: currentUser.uid,
-          workerName: worker.name,
-          trade: worker.tradeRaw,
-          district: worker.district,
-          amountInr: 399,
-          paymentRef: cleanRef,
-          status: 'pending',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        })
-      }
-      setBlueTickReq({
-        uid: currentUser.uid,
-        workerName: worker.name,
-        trade: worker.tradeRaw,
-        district: worker.district,
-        amountInr: 399,
-        paymentRef: cleanRef,
-        status: 'pending',
-      })
-      setShowBlueTickForm(false)
-      setNotice(
-        hi
-          ? '₹399 Blue Tick आवेदन जमा हो गया है! एडमिन सत्यापन के बाद आपकी प्रोफ़ाइल पर Blue Tick सक्रिय हो जाएगा।'
-          : 'Your ₹399 Blue Tick request has been submitted! It will activate after admin verification.',
-      )
-    } catch (error) {
-      setNotice(getFirebaseErrorMessage(error, hi))
-    } finally {
-      setRequestBusy(false)
     }
   }
 
@@ -485,6 +427,18 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
             <Button asChild variant="outline" className="min-h-10">
               <Link to="/"><ArrowLeft className="size-4" aria-hidden="true" />{hi ? 'खोज पर लौटें' : 'Back to search'}</Link>
             </Button>
+            {currentUser && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-10 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => void handleLogout()}
+                aria-label={hi ? 'लॉगआउट करें' : 'Log out'}
+              >
+                <LogOut className="size-4" aria-hidden="true" />
+                <span>{hi ? 'लॉगआउट' : 'Logout'}</span>
+              </Button>
+            )}
           </div>
         </div>
       </header>
@@ -598,13 +552,20 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
                   </div>
                 </div>
 
-                {/* Name, Verified Tick, Trade Subtitle, Divider */}
+                {/* Name, Verified Gold/White Tick, Trade Subtitle, Divider */}
                 <div className="relative z-10 px-7 pt-5 text-center">
                   <h2 id="profile-name" className="inline-flex flex-wrap items-center justify-center gap-1.5 font-display text-[1.95rem] font-bold leading-tight tracking-tight text-[var(--brand-cyan-dark)]">
                     <span>{worker.name}</span>
-                    {worker.blueTick && (
-                      <BadgeCheck className="size-6 shrink-0 text-[var(--brand-cyan)]" aria-label={hi ? 'सत्यापित ब्लू टिक' : 'Verified Blue Tick'} />
-                    )}
+                    <VerificationTick
+                      verified={Boolean(worker.blueTick)}
+                      size="lg"
+                      hi={hi}
+                      onClick={
+                        !worker.blueTick && (isOwnProfile || worker.isDemo)
+                          ? () => setShowVerifyModal(true)
+                          : undefined
+                      }
+                    />
                   </h2>
                   <p className="mt-1 font-label text-sm font-bold uppercase tracking-[0.14em] text-[var(--brand-navy)]">
                     {worker.tradeLabel}
@@ -645,7 +606,7 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
                 </div>
               </article>
 
-              {/* Right Column: Actions, Blue Tick Verification, Real Ratings, Privacy */}
+              {/* Right Column: Actions, Gold/Blue Tick Verification, Real Ratings, Privacy */}
               <div className="grid min-w-0 gap-5">
                 {/* Actions & Verification Card */}
                 <section className="rounded-[1.25rem] border border-[var(--border)] bg-card p-6 shadow-raised">
@@ -655,7 +616,7 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
                         {worker.isDemo ? (hi ? 'नमूना प्रोफ़ाइल' : 'Demo Profile') : (hi ? 'सत्यापित निर्देशिका प्रोफ़ाइल' : 'Live Directory Profile')}
                       </p>
                       <h2 className="mt-0.5 font-display text-2xl font-bold text-[var(--brand-navy)]">
-                        {hi ? 'प्रोफ़ाइल और ब्लू टिक' : 'Profile & Blue Tick'}
+                        {hi ? 'प्रोफ़ाइल और Gold Tick' : 'Profile & Gold Tick'}
                       </h2>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -671,57 +632,49 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
                         <Share2 className="size-4" aria-hidden="true" />
                         {hi ? 'शेयर करें' : 'Share'}
                       </Button>
+                      {!worker.isDemo && isOwnProfile && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="min-h-10 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => void handleLogout()}
+                        >
+                          <LogOut className="size-4" aria-hidden="true" />
+                          {hi ? 'लॉगआउट' : 'Logout'}
+                        </Button>
+                      )}
                     </div>
                   </div>
 
                   <div className="mt-5 flex flex-wrap items-center gap-3">
-                    <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--brand-cyan-soft)] px-4 py-2 text-sm font-semibold text-[var(--brand-navy)]">
-                      <span aria-hidden="true" className={`grid size-6 place-items-center rounded-full ${worker.blueTick ? 'bg-[var(--brand-cyan)] text-white' : 'bg-white text-[var(--muted-foreground)]'}`}>
-                        <Check className="size-3.5" strokeWidth={3} />
+                    {!worker.blueTick && (isOwnProfile || worker.isDemo) ? (
+                      <button
+                        type="button"
+                        onClick={() => setShowVerifyModal(true)}
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--brand-cyan-soft)] px-4 py-2 text-sm font-semibold text-[var(--brand-navy)] transition-colors hover:border-[var(--brand-cyan)] hover:bg-white"
+                      >
+                        <VerificationTick verified={false} size="sm" hi={hi} />
+                        {hi ? 'Gold Tick' : 'Gold Tick'}:{' '}
+                        <span className="text-[var(--brand-cyan-dark)]">{blueTickStatusLabel}</span>
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--brand-cyan-soft)] px-4 py-2 text-sm font-semibold text-[var(--brand-navy)]">
+                        <VerificationTick verified={Boolean(worker.blueTick)} size="sm" hi={hi} />
+                        {hi ? 'Gold Tick' : 'Gold Tick'}:{' '}
+                        <span className={worker.blueTick ? 'text-[#b45309]' : 'text-[var(--brand-cyan-dark)]'}>{blueTickStatusLabel}</span>
                       </span>
-                      {hi ? 'ब्लू टिक' : 'Blue tick'}:{' '}
-                      <span className="text-[var(--brand-cyan-dark)]">{blueTickStatusLabel}</span>
-                    </span>
-                    {!worker.isDemo && isOwnProfile && !worker.blueTick && (
-                      <Button type="button" variant="outline" className="min-h-10" onClick={() => setShowBlueTickForm(open => !open)}>
+                    )}
+                    {!worker.blueTick && (isOwnProfile || worker.isDemo) && (
+                      <Button type="button" className="min-h-10 bg-gradient-to-r from-[#07243D] to-[#007B94] text-white" onClick={() => setShowVerifyModal(true)}>
                         {blueTickReq?.status === 'pending'
-                          ? (hi ? 'रेफरेंस अपडेट करें' : 'Update reference')
-                          : (hi ? '₹399 Blue Tick आवेदन' : 'Apply for ₹399 Blue Tick')}
+                          ? (hi ? 'भुगतान रेफरेंस अपडेट करें' : 'Update payment ref')
+                          : (hi ? '₹399 Gold Tick खरीदें' : 'Buy ₹399 Gold Tick')}
                       </Button>
                     )}
                   </div>
 
                   {blueTickReq?.status === 'rejected' && blueTickReq.adminNote && isOwnProfile && (
                     <p className="mt-3 text-xs font-medium text-destructive">{hi ? `टिप्पणी: ${blueTickReq.adminNote}` : `Note: ${blueTickReq.adminNote}`}</p>
-                  )}
-
-                  {showBlueTickForm && isOwnProfile && !worker.blueTick && (
-                    <form className="mt-4 grid gap-3 rounded-2xl border border-[var(--border)] bg-[var(--background)] p-4" onSubmit={event => void submitBlueTickRequest(event)}>
-                      <Label htmlFor="blue-tick-ref">{hi ? '₹399 UPI / UTR भुगतान रेफरेंस नंबर' : '₹399 UPI / UTR payment reference number'}</Label>
-                      <Input
-                        id="blue-tick-ref"
-                        required
-                        minLength={6}
-                        maxLength={80}
-                        value={paymentRef}
-                        onChange={event => setPaymentRef(event.target.value)}
-                        placeholder={hi ? 'उदा. 412345678901' : 'e.g. 412345678901'}
-                        className="min-h-11 rounded-full bg-white px-4"
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        {hi
-                          ? 'एडमिन सत्यापन के बाद ही ब्लू टिक सक्रिय होगा।'
-                          : 'Blue Tick activates only after admin verification.'}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        <Button type="submit" disabled={requestBusy} className="min-h-10">
-                          {requestBusy ? (hi ? 'जमा हो रहा है…' : 'Submitting…') : (hi ? 'आवेदन जमा करें' : 'Submit request')}
-                        </Button>
-                        <Button type="button" variant="outline" className="min-h-10" onClick={() => setShowBlueTickForm(false)}>
-                          {hi ? 'रद्द करें' : 'Cancel'}
-                        </Button>
-                      </div>
-                    </form>
                   )}
                 </section>
 
@@ -873,6 +826,26 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
               : (hi ? 'असली कारीगर प्रोफ़ाइल Cloud Firestore से लोड होती हैं। लॉगिन करने के बाद आप अपनी जानकारी /edit-profile से जोड़ या बदल सकते हैं।' : 'Real worker profiles load from Cloud Firestore. After signing in, you can add or update your details at /edit-profile.')}
         </p>
       </footer>
+      {worker && (
+        <VerifyTickModal
+          open={showVerifyModal}
+          onClose={() => setShowVerifyModal(false)}
+          hi={hi}
+          userId={currentUser?.uid}
+          workerName={worker.name}
+          workerTrade={worker.tradeRaw}
+          workerDistrict={worker.district}
+          userEmail={currentUser?.email ?? ''}
+          userPhone={currentUser?.phoneNumber ?? ''}
+          isDemo={worker.isDemo}
+          hasWorkerDoc={!worker.isDemo}
+          existingRequest={blueTickReq}
+          onSubmitted={(savedReq, msg) => {
+            setBlueTickReq(savedReq)
+            setNotice(msg)
+          }}
+        />
+      )}
     </div>
   )
 }

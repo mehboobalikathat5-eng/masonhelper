@@ -1,13 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { onAuthStateChanged, type User } from 'firebase/auth'
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth'
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, startAt, endAt, where } from 'firebase/firestore'
-import { ArrowRight, BadgeCheck, Menu, X } from 'lucide-react'
+import { ArrowRight, LogOut, Menu, X } from 'lucide-react'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Link } from 'react-router'
 import { useSiteLanguage } from '@/App'
 import { Brand } from '@/components/Brand'
 import { PhotoCredits } from '@/components/PhotoCredits'
+import { VerificationTick } from '@/components/VerificationTick'
+import { VerifyTickModal } from '@/components/VerifyTickModal'
 import { XMark } from '@/components/icons/XMark'
 import { auth, db, getFirebaseErrorMessage } from '@/lib/firebase'
 import { formatDistrict } from '@/lib/locations'
@@ -87,8 +89,18 @@ export default function Home() {
   const [selectedGramPanchayat, setSelectedGramPanchayat] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
   const [currentUser, setCurrentUser] = useState<User | null>(null)
-  const [headerProfile, setHeaderProfile] = useState<{ firstName: string; initials: string; photoURL: string } | null>(null)
+  const [headerProfile, setHeaderProfile] = useState<{
+    firstName: string
+    fullName: string
+    initials: string
+    photoURL: string
+    trade: string
+    district: string
+    blueTick: boolean
+    hasWorkerDoc: boolean
+  } | null>(null)
   const [headerPhotoFailed, setHeaderPhotoFailed] = useState(false)
+  const [showVerifyModal, setShowVerifyModal] = useState(false)
   const hi = language === 'hi'
   const districts = Object.keys(locations[state as keyof typeof locations]?.districts ?? {})
   const samitis = (locations[state as keyof typeof locations]?.districts as Record<string, { samitis: Record<string, readonly string[]> }> | undefined)?.[selectedDistrict]?.samitis ?? {}
@@ -104,9 +116,14 @@ export default function Home() {
       setHeaderPhotoFailed(false)
       if (!user) {
         setHeaderProfile(null)
+        setShowVerifyModal(false)
         return
       }
-      const makeProfileMeta = (rawName: string, photoURL: string) => {
+      const makeProfileMeta = (
+        rawName: string,
+        photoURL: string,
+        extra: { trade?: string; district?: string; blueTick?: boolean; hasWorkerDoc?: boolean } = {},
+      ) => {
         const cleaned = rawName.trim()
         const parts = cleaned.split(/\s+/).filter(Boolean)
         const firstName = parts[0] || ''
@@ -114,7 +131,16 @@ export default function Home() {
           parts.length >= 2
             ? `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase()
             : (firstName.slice(0, 2) || 'ME').toUpperCase()
-        return { firstName, initials, photoURL: photoURL.trim() }
+        return {
+          firstName,
+          fullName: cleaned,
+          initials,
+          photoURL: photoURL.trim(),
+          trade: extra.trade ?? '',
+          district: extra.district ?? '',
+          blueTick: Boolean(extra.blueTick),
+          hasWorkerDoc: Boolean(extra.hasWorkerDoc),
+        }
       }
       const authFallbackName =
         user.displayName?.trim() ||
@@ -130,16 +156,37 @@ export default function Home() {
           const resolvedName = (data.name ?? '').trim() || authFallbackName
           const resolvedPhoto = (data.photoURL ?? '').trim() || (user.photoURL ?? '')
           setHeaderPhotoFailed(false)
-          setHeaderProfile(makeProfileMeta(resolvedName, resolvedPhoto))
+          setHeaderProfile(
+            makeProfileMeta(resolvedName, resolvedPhoto, {
+              trade: data.trade ?? '',
+              district: data.district ?? '',
+              blueTick: Boolean(data.blueTick),
+              hasWorkerDoc: true,
+            }),
+          )
           return
         }
         const userSnap = await getDoc(doc(db, 'users', user.uid))
         if (!active || !userSnap.exists()) return
-        const uData = userSnap.data() as { firstName?: string; name?: string; photoURL?: string }
+        const uData = userSnap.data() as {
+          firstName?: string
+          name?: string
+          photoURL?: string
+          trade?: string
+          district?: string
+          blueTick?: boolean
+        }
         const resolvedName = (uData.firstName ?? uData.name ?? '').trim() || authFallbackName
         const resolvedPhoto = (uData.photoURL ?? '').trim() || (user.photoURL ?? '')
         setHeaderPhotoFailed(false)
-        setHeaderProfile(makeProfileMeta(resolvedName, resolvedPhoto))
+        setHeaderProfile(
+          makeProfileMeta(resolvedName, resolvedPhoto, {
+            trade: uData.trade ?? '',
+            district: uData.district ?? '',
+            blueTick: Boolean(uData.blueTick),
+            hasWorkerDoc: false,
+          }),
+        )
       } catch {
         // Keep Firebase Auth fallback silently when offline or profile doc is not yet created.
       }
@@ -150,9 +197,20 @@ export default function Home() {
     }
   }, [])
 
+  async function handleLogout() {
+    try {
+      await signOut(auth)
+      setMenuOpen(false)
+      setShowVerifyModal(false)
+    } catch {
+      // Auth listener remains consistent if signOut fails transiently.
+    }
+  }
+
   const headerFirstName = headerProfile?.firstName || (hi ? 'प्रोफ़ाइल' : 'Profile')
   const headerInitials = headerProfile?.initials || 'ME'
   const headerPhotoUrl = headerProfile?.photoURL || ''
+  const headerBlueTick = Boolean(headerProfile?.blueTick)
 
   useEffect(() => {
     const term = profileSearch.trim().toLocaleLowerCase()
@@ -243,29 +301,48 @@ export default function Home() {
       <Link to="/" className="site-header-brand" aria-label={hi ? 'Mason & Helper का होम पेज' : 'Mason & Helper home'}><Brand /></Link>
       <div className="site-header-actions">
         {currentUser && (
-          <Link
-            to={`/profile/${currentUser.uid}`}
-            className="profile-header-chip"
-            aria-label={hi ? `${headerFirstName} की प्रोफ़ाइल खोलें` : `Open ${headerFirstName}'s profile`}
-            title={hi ? 'मेरी पूरी प्रोफ़ाइल देखें' : 'View my full profile'}
-          >
-            {headerPhotoUrl && !headerPhotoFailed ? (
-              <img
-                src={headerPhotoUrl}
-                width="34"
-                height="34"
-                alt={headerFirstName}
-                className="profile-header-avatar"
-                referrerPolicy="no-referrer"
-                onError={() => setHeaderPhotoFailed(true)}
+          <>
+            <div className="profile-header-chip">
+              <Link
+                to={`/profile/${currentUser.uid}`}
+                className="profile-header-link"
+                aria-label={hi ? `${headerFirstName} की प्रोफ़ाइल खोलें` : `Open ${headerFirstName}'s profile`}
+                title={hi ? 'मेरी पूरी प्रोफ़ाइल देखें' : 'View my full profile'}
+              >
+                {headerPhotoUrl && !headerPhotoFailed ? (
+                  <img
+                    src={headerPhotoUrl}
+                    width="34"
+                    height="34"
+                    alt={headerFirstName}
+                    className="profile-header-avatar"
+                    referrerPolicy="no-referrer"
+                    onError={() => setHeaderPhotoFailed(true)}
+                  />
+                ) : (
+                  <span className="profile-header-avatar profile-header-initials" aria-hidden="true">
+                    {headerInitials}
+                  </span>
+                )}
+                <span className="profile-header-name">{headerFirstName}</span>
+              </Link>
+              <VerificationTick
+                verified={headerBlueTick}
+                size="sm"
+                hi={hi}
+                onClick={!headerBlueTick ? () => setShowVerifyModal(true) : undefined}
               />
-            ) : (
-              <span className="profile-header-avatar profile-header-initials" aria-hidden="true">
-                {headerInitials}
-              </span>
-            )}
-            <span className="profile-header-name">{headerFirstName}</span>
-          </Link>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="header-logout-btn"
+              title={hi ? 'लॉगआउट' : 'Logout'}
+              aria-label={hi ? 'लॉगआउट करें' : 'Log out'}
+            >
+              <LogOut className="size-4" aria-hidden="true" />
+            </button>
+          </>
         )}
         <button className="menu-toggle" aria-label={menuOpen ? (hi ? 'मेन्यू बंद करें' : 'Close menu') : (hi ? 'मेन्यू खोलें' : 'Open menu')} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
         <nav className={menuOpen ? 'header-nav open' : 'header-nav'} aria-label={hi ? 'मुख्य नेविगेशन' : 'Main navigation'}>
@@ -323,7 +400,7 @@ export default function Home() {
                   <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary font-display text-lg font-bold text-primary-foreground" aria-hidden="true">{worker.name.slice(0, 2).toUpperCase()}</span>
                 )}
                 <span className="min-w-0">
-                  <span className="flex items-center gap-1.5 font-semibold"><span className="truncate">{worker.name}</span>{worker.blueTick && <BadgeCheck className="size-4 shrink-0 text-[var(--blue-tick)]" aria-label={hi ? 'सत्यापित ब्लू टिक' : 'Verified Blue Tick'} />}</span>
+                  <span className="flex items-center gap-1.5 font-semibold"><span className="truncate">{worker.name}</span><VerificationTick verified={Boolean(worker.blueTick)} size="sm" hi={hi} /></span>
                   <span className="block text-sm text-muted-foreground">{getTradeLabel(worker.trade, hi)} · {worker.gramPanchayat}, {formatDistrict(worker.district)}</span>
                 </span>
                 <ArrowRight className="ml-auto size-5 shrink-0" aria-hidden="true" />
@@ -346,7 +423,7 @@ export default function Home() {
                     <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary font-display text-lg font-bold text-primary-foreground" aria-hidden="true">{worker.name.slice(0, 2).toUpperCase()}</span>
                   )}
                   <span className="min-w-0">
-                    <span className="flex items-center gap-1.5 font-semibold"><span className="truncate">{worker.name}</span>{worker.blueTick && <BadgeCheck className="size-4 shrink-0 text-[var(--blue-tick)]" aria-label={hi ? 'सत्यापित ब्लू टिक' : 'Verified Blue Tick'} />}</span>
+                    <span className="flex items-center gap-1.5 font-semibold"><span className="truncate">{worker.name}</span><VerificationTick verified={Boolean(worker.blueTick)} size="sm" hi={hi} /></span>
                     <span className="block text-sm text-muted-foreground">{getTradeLabel(worker.trade, hi)} · {formatDistrict(worker.district)}</span>
                   </span>
                   <ArrowRight className="ml-auto size-5 shrink-0" aria-hidden="true" />
@@ -354,7 +431,7 @@ export default function Home() {
               ))}
             </div>
           )}
-          {profileSearch.trim() && ['ravi kumar', 'ravi'].some(term => 'ravi kumar'.includes(profileSearch.trim().toLocaleLowerCase()) || profileSearch.trim().toLocaleLowerCase().includes(term)) ? <Link to="/profile/ravi-kumar" className="mt-3 flex min-h-16 items-center gap-3 rounded-panel bg-card p-3 text-foreground shadow-raised hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary font-display text-xl font-bold text-primary-foreground" aria-hidden="true">RK</span><span><span className="block font-semibold">Ravi Kumar</span><span className="text-sm text-muted-foreground">{hi ? 'राजमिस्त्री · नमूना प्रोफ़ाइल' : 'Mason · Demo profile'}</span></span><ArrowRight className="ml-auto size-5" aria-hidden="true" /></Link> : !nameSearching && !nameResults.length && profileSearch.trim() ? <p className="mt-3 text-sm text-foreground" role="status">{hi ? 'इस नाम से कोई प्रोफ़ाइल नहीं मिली। “Ravi Kumar” खोजें या नया कामगार पंजीकरण करें।' : 'No profile found for that name. Try “Ravi Kumar” or register a new worker.'}</p> : !profileSearch.trim() ? <p className="mt-2 text-sm text-muted-foreground">{hi ? 'पंजीकृत कारीगर खोजें या डेमो के लिए Ravi Kumar लिखें।' : 'Search registered workers or type Ravi Kumar for the demo profile.'}</p> : null}
+          {profileSearch.trim() && ['ravi kumar', 'ravi'].some(term => 'ravi kumar'.includes(profileSearch.trim().toLocaleLowerCase()) || profileSearch.trim().toLocaleLowerCase().includes(term)) ? <Link to="/profile/ravi-kumar" className="mt-3 flex min-h-16 items-center gap-3 rounded-panel bg-card p-3 text-foreground shadow-raised hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary font-display text-xl font-bold text-primary-foreground" aria-hidden="true">RK</span><span><span className="flex items-center gap-1.5 font-semibold"><span>Ravi Kumar</span><VerificationTick verified={false} size="sm" hi={hi} /></span><span className="text-sm text-muted-foreground">{hi ? 'राजमिस्त्री · नमूना प्रोफ़ाइल' : 'Mason · Demo profile'}</span></span><ArrowRight className="ml-auto size-5" aria-hidden="true" /></Link> : !nameSearching && !nameResults.length && profileSearch.trim() ? <p className="mt-3 text-sm text-foreground" role="status">{hi ? 'इस नाम से कोई प्रोफ़ाइल नहीं मिली। “Ravi Kumar” खोजें या नया कामगार पंजीकरण करें।' : 'No profile found for that name. Try “Ravi Kumar” or register a new worker.'}</p> : !profileSearch.trim() ? <p className="mt-2 text-sm text-muted-foreground">{hi ? 'पंजीकृत कारीगर खोजें या डेमो के लिए Ravi Kumar लिखें।' : 'Search registered workers or type Ravi Kumar for the demo profile.'}</p> : null}
         </div>
         {searchError && <p className="empty-state" role="alert">{searchError}</p>}
         {searchMessage && <p className="empty-state" role="status">{searchMessage}</p>}
@@ -376,5 +453,19 @@ export default function Home() {
       <p className="text-left text-sm font-semibold text-white/90">© 2026 Mason &amp; Helper · www.masonhelpernearby.site</p>
     </footer>
     <div className="photo-credits-bar"><PhotoCredits /></div>
+    {currentUser && (
+      <VerifyTickModal
+        open={showVerifyModal}
+        onClose={() => setShowVerifyModal(false)}
+        hi={hi}
+        userId={currentUser.uid}
+        workerName={headerProfile?.fullName || headerFirstName}
+        workerTrade={headerProfile?.trade}
+        workerDistrict={headerProfile?.district}
+        userEmail={currentUser.email ?? ''}
+        userPhone={currentUser.phoneNumber ?? ''}
+        hasWorkerDoc={Boolean(headerProfile?.hasWorkerDoc)}
+      />
+    )}
   </div>
 }
