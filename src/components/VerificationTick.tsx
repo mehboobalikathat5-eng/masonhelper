@@ -4,7 +4,7 @@ export interface VerificationTickProps {
   /** True only when the worker has purchased / been verified for the ₹399 tick. */
   verified: boolean
   /** Visual size of the badge icon. */
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'sm' | 'md' | 'lg' | 'xl'
   hi?: boolean
   /** When provided on an unverified (white) tick, renders a clickable button to open the ₹399 modal. */
   onClick?: MouseEventHandler<HTMLButtonElement>
@@ -12,35 +12,36 @@ export interface VerificationTickProps {
 }
 
 const SIZE_CLASSES: Record<NonNullable<VerificationTickProps['size']>, string> = {
-  sm: 'size-[18px]',
-  md: 'size-5',
+  sm: 'size-[19px]',
+  md: 'size-[22px]',
   lg: 'size-6',
+  xl: 'size-11',
 }
 
 function TickSealSvg({ verified, sizeClass }: { verified: boolean; sizeClass: string }) {
   const gradId = useId()
   if (verified) {
-    // Rich metallic Gold Verified Seal for ₹399 verified workers.
+    // Crisp perfectly round metallic Gold Verified badge for ₹399 verified workers.
     return (
-      <svg viewBox="0 0 24 24" className={`${sizeClass} shrink-0 drop-shadow-[0_1px_2px_rgba(180,83,9,0.45)]`} aria-hidden="true">
+      <svg
+        viewBox="0 0 24 24"
+        className={`${sizeClass} shrink-0 drop-shadow-[0_1px_2px_rgba(146,64,14,0.4)]`}
+        aria-hidden="true"
+      >
         <defs>
-          <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <linearGradient id={gradId} x1="15%" y1="10%" x2="85%" y2="90%">
             <stop offset="0%" stopColor="#fde047" />
-            <stop offset="45%" stopColor="#f59e0b" />
+            <stop offset="48%" stopColor="#f59e0b" />
             <stop offset="100%" stopColor="#b45309" />
           </linearGradient>
         </defs>
+        <circle cx="12" cy="12" r="10.4" fill={`url(#${gradId})`} stroke="#92400e" strokeWidth="0.9" />
+        <circle cx="12" cy="12" r="8.7" fill="none" stroke="rgba(255,255,255,0.48)" strokeWidth="0.8" />
         <path
-          fill={`url(#${gradId})`}
-          stroke="#92400e"
-          strokeWidth="0.6"
-          d="M12 1.6l2.35 1.85 2.98-.14 1.05 2.8 2.62 1.45-.58 2.93 1.45 2.62-1.85 2.35.14 2.98-2.8 1.05-1.45 2.62-2.93-.58-2.62 1.45-2.35-1.85-2.98.14-1.05-2.8-2.62-1.45.58-2.93L2.13 10.5l1.85-2.35-.14-2.98 2.8-1.05 1.45-2.62 2.93.58L12 1.6z"
-        />
-        <path
-          d="M8.1 12.2l2.6 2.65 5.25-5.4"
+          d="M7.6 12.35l2.9 2.9 5.9-6.1"
           fill="none"
           stroke="#ffffff"
-          strokeWidth="2.4"
+          strokeWidth="2.55"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -48,20 +49,20 @@ function TickSealSvg({ verified, sizeClass }: { verified: boolean; sizeClass: st
     )
   }
 
-  // Crisp White Tick Seal (subtle slate border & check so it stays clear on white or cyan backgrounds).
+  // Crisp perfectly round White Tick badge (clear slate ring + subtle inner rim so it reads sharply on white or light-cyan surfaces).
   return (
-    <svg viewBox="0 0 24 24" className={`${sizeClass} shrink-0 drop-shadow-[0_1px_1px_rgba(7,36,61,0.18)]`} aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      className={`${sizeClass} shrink-0 drop-shadow-[0_1px_1px_rgba(7,36,61,0.14)]`}
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="10.2" fill="#ffffff" stroke="#64748b" strokeWidth="1.5" />
+      <circle cx="12" cy="12" r="8.2" fill="none" stroke="#e2e8f0" strokeWidth="0.75" />
       <path
-        fill="#ffffff"
-        stroke="#64748b"
-        strokeWidth="1.35"
-        d="M12 1.6l2.35 1.85 2.98-.14 1.05 2.8 2.62 1.45-.58 2.93 1.45 2.62-1.85 2.35.14 2.98-2.8 1.05-1.45 2.62-2.93-.58-2.62 1.45-2.35-1.85-2.98.14-1.05-2.8-2.62-1.45.58-2.93L2.13 10.5l1.85-2.35-.14-2.98 2.8-1.05 1.45-2.62 2.93.58L12 1.6z"
-      />
-      <path
-        d="M8.1 12.2l2.6 2.65 5.25-5.4"
+        d="M7.6 12.35l2.9 2.9 5.9-6.1"
         fill="none"
-        stroke="#475569"
-        strokeWidth="2.2"
+        stroke="#334155"
+        strokeWidth="2.35"
         strokeLinecap="round"
         strokeLinejoin="round"
       />

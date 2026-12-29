@@ -358,7 +358,7 @@ export function VerifyTickModal({
             <X className="size-4" aria-hidden="true" />
           </button>
           <div className="mx-auto grid size-16 place-items-center rounded-full border-2 border-[#fbbf24]/80 bg-white/10 shadow-lg">
-            <VerificationTick verified size="lg" hi={hi} className="scale-150" />
+            <VerificationTick verified size="xl" hi={hi} />
           </div>
           <h2 id="verify-tick-modal-title" className="mt-4 font-display text-2xl font-bold tracking-wide">
             {hi ? 'Gold Verified Tick खरीदें' : 'Buy Gold Verified Tick'}
