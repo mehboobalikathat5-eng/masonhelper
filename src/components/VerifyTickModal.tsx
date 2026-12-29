@@ -102,7 +102,10 @@ export function VerifyTickModal({
   const [statusMessage, setStatusMessage] = useState('')
   const [isError, setIsError] = useState(false)
 
-  const razorpayKeyId = (import.meta.env.VITE_RAZORPAY_KEY_ID ?? '').trim()
+  // Public Razorpay Checkout Key ID only (never place RAZORPAY_KEY_SECRET in frontend code).
+  // Override anytime via VITE_RAZORPAY_KEY_ID in Vercel Project Settings → Environment Variables.
+  const DEFAULT_RAZORPAY_KEY_ID = 'rzp_live_UHmoti3LVHWnhv'
+  const razorpayKeyId = (import.meta.env.VITE_RAZORPAY_KEY_ID || DEFAULT_RAZORPAY_KEY_ID).trim()
 
   useEffect(() => {
     if (!open) return
