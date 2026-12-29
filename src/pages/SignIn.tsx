@@ -34,7 +34,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useSiteLanguage } from '@/App'
 import { auth, db, getFirebaseErrorMessage } from '@/lib/firebase'
-import { formatDistrict } from '@/lib/locations'
+import { formatDistrict, getSamitisForDistrict } from '@/lib/locations'
 import { TRADE_OPTIONS, normalizeLocationKey } from '@/lib/workers'
 
 export default function SignIn({ language }: { language: 'hi' | 'en' }) {
@@ -380,11 +380,7 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
   const districtOptions = [
     ['अजमेर', 'Ajmer'], ['अलवर', 'Alwar'], ['बालोतरा', 'Balotra'], ['बांसवाड़ा', 'Banswara'], ['बारां', 'Baran'], ['बाड़मेर', 'Barmer'], ['ब्यावर', 'Beawar'], ['भरतपुर', 'Bharatpur'], ['भीलवाड़ा', 'Bhilwara'], ['बीकानेर', 'Bikaner'], ['बूंदी', 'Bundi'], ['चित्तौड़गढ़', 'Chittorgarh'], ['चूरू', 'Churu'], ['दौसा', 'Dausa'], ['डीग', 'Deeg'], ['धौलपुर', 'Dholpur'], ['डीडवाना-कुचामन', 'Didwana-Kuchaman'], ['डूंगरपुर', 'Dungarpur'], ['हनुमानगढ़', 'Hanumangarh'], ['जयपुर', 'Jaipur'], ['जैसलमेर', 'Jaisalmer'], ['जालोर', 'Jalore'], ['झालावाड़', 'Jhalawar'], ['झुंझुनूं', 'Jhunjhunu'], ['जोधपुर', 'Jodhpur'], ['करौली', 'Karauli'], ['खैरथल-तिजारा', 'Khairthal-Tijara'], ['कोटा', 'Kota'], ['कोटपूतली-बहरोड़', 'Kotputli-Behror'], ['नागौर', 'Nagaur'], ['पाली', 'Pali'], ['फलोदी', 'Phalodi'], ['प्रतापगढ़', 'Pratapgarh'], ['राजसमंद', 'Rajsamand'], ['सलूम्बर', 'Salumbar'], ['सवाई माधोपुर', 'Sawai Madhopur'], ['सीकर', 'Sikar'], ['सिरोही', 'Sirohi'], ['श्रीगंगानगर', 'Sri Ganganagar'], ['टोंक', 'Tonk'], ['उदयपुर', 'Udaipur'],
   ]
-  const bhilwaraSamitis = [
-    ['आसीन्द', 'Asind', ['बराणा / Barana', 'सुलवाड़ा / Sulwada', 'बोरेला / Borela', 'बामणी / Bamani', 'दांतड़ा / Dantra', 'दड़ावट / Darawat', 'जालरिया / Jalariya', 'पाण्डरू / Pandaru', 'करजालिया / Karjaliya', 'कटार / Katar', 'मोड़ का निम्बाहेड़ा / Mod Ka Nimbaheda', 'जीवलिया / Jivliya', 'नेगड़िया / Negariya', 'पालड़ी / Paladi', 'रघुनाथपुरा / Raghunathpura', 'झालरा / Jhalara', 'रूपपुरा / Rooppura', 'बागमाली / Bagmali', 'तिलोली / Tiloli', 'राजपुरा / Rajpura', 'मालासेरी / Malaseri', 'कांवलास / Kanwlas', 'ब्राह्मणों की सरेरी / Brahamano ki Sareri', 'दौलतगढ़ / Daulatgarh', 'जिन्द्रास / Jindras', 'लाछुड़ा / Lachhura', 'रतनपुरा (लाछुड़ा) / Ratanpura (Lachhura)']],
-    ['करेड़ा', 'Kareda', ['थाणा / Thana', 'धापडा / Dhapada', 'शिवपुर / Shivpur', 'गाजुणा / Gajuna', 'किड़ीमाल / Kidimal', 'नारेली / Nareli', 'चानसेन / Chansen', 'ज्ञानगढ़ / Gyangarh', 'मोटा का खेड़ा / Mota Ka Khera', 'गोरधनपुरा / Gordhanpura', 'सुलिया / Suliya', 'चिताम्बा / Chitamba', 'धुंवाला (क.) / Dhunwala (Kareda)', 'दन्तेड़ी / Dantedi', 'गोरख्या / Gorkhya', 'उदयरामजी का गुढा / Udairamji ka Guda', 'डोडखेड़ा / Dodkheda', 'भभाणा / Bhabhana', 'अलगवास / Alagwas', 'सेहणून्दा / Sehnunda', 'बढ्ढू / Baddhu', 'आमदला / Amdala', 'दहीमथा / Dahimatha', 'जालमपुरा / Jalampura', 'करेड़ा / Karera', 'निम्बाहेड़ा जाटान / Nimbahera Jatan', 'भैरूखेडा उर्फ तख्तपुरा / Bherukheda urf Takhtpura', 'चिलेश्वर / Chileshwar', 'उमरी / Umari', 'रामपुरिया / Rampuriya', 'डेलास / Delas', 'चावण्ड़िया / Chawandiya', 'गोपालपुरा / Gopalpura', 'बेमाली / Bemali', 'लादूवास / Laduwas', 'गराडिया / Garadiya', 'गोविन्दपुरा / Govindpura']],
-  ] as const
-  const samitiOptions = selectedDistrict === 'भीलवाड़ा' ? bhilwaraSamitis : []
+  const samitiOptions = getSamitisForDistrict(selectedDistrict)
   const gramOptions = samitiOptions.find(([hiName, enName]) => selectedSamiti === hiName || selectedSamiti === enName)?.[2] ?? []
 
   const fields = [
@@ -649,7 +645,7 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
                     </div>
                     <div className="grid gap-1.5">
                       <Label htmlFor="work-samiti" className="text-xs font-semibold text-[var(--brand-navy)]">{hi ? 'पंचायत समिति' : 'Panchayat Samiti'}</Label>
-                      <select id="work-samiti" name="panchayat-samiti" required value={selectedSamiti} onChange={event => { setSelectedSamiti(event.target.value); setSelectedGramPanchayat('') }} disabled={!selectedDistrict || !samitiOptions.length} className={selectClass}><option value="">{hi ? (selectedDistrict === 'भीलवाड़ा' ? 'पंचायत समिति चुनें' : 'इस ज़िले की सूची अभी उपलब्ध नहीं') : (selectedDistrict === 'भीलवाड़ा' ? 'Choose panchayat samiti' : 'List not available for this district')}</option>{samitiOptions.map(([hindi, english]) => <option key={english} value={hindi}>{hi ? hindi : english}</option>)}</select>
+                      <select id="work-samiti" name="panchayat-samiti" required value={selectedSamiti} onChange={event => { setSelectedSamiti(event.target.value); setSelectedGramPanchayat('') }} disabled={!selectedDistrict || !samitiOptions.length} className={selectClass}><option value="">{hi ? (samitiOptions.length > 0 ? 'पंचायत समिति चुनें' : 'इस ज़िले की सूची अभी उपलब्ध नहीं') : (samitiOptions.length > 0 ? 'Choose panchayat samiti' : 'List not available for this district')}</option>{samitiOptions.map(([hindi, english]) => <option key={english} value={hindi}>{hi ? hindi : english}</option>)}</select>
                     </div>
                     <div className="grid gap-1.5">
                       <Label htmlFor="work-gram" className="text-xs font-semibold text-[var(--brand-navy)]">{hi ? 'ग्राम पंचायत' : 'Gram Panchayat'}</Label>

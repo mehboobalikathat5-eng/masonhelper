@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useSiteLanguage } from '@/App'
 import { auth, db, getFirebaseErrorMessage } from '@/lib/firebase'
-import { BHILWARA_SAMITIS, RAJASTHAN_DISTRICT_OPTIONS, STATE_OPTIONS } from '@/lib/locations'
+import { getSamitisForDistrict, RAJASTHAN_DISTRICT_OPTIONS, STATE_OPTIONS } from '@/lib/locations'
 import { TRADE_OPTIONS, normalizeLocationKey, type PrivateUserProfile, type PublicWorkerProfile } from '@/lib/workers'
 
 const EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
@@ -103,7 +103,7 @@ export default function EditProfile({ language }: { language: 'hi' | 'en' }) {
     return () => { active = false }
   }, [user, hi])
 
-  const samitiPresets = district === 'भीलवाड़ा' ? BHILWARA_SAMITIS : []
+  const samitiPresets = getSamitisForDistrict(district)
   const matchedSamiti = samitiPresets.find(([hiName, enName]) => {
     const key = normalizeLocationKey(samiti)
     return key === normalizeLocationKey(hiName) || key === normalizeLocationKey(enName)
