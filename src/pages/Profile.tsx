@@ -665,7 +665,7 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
                       </span>
                     )}
                     {!worker.blueTick && (isOwnProfile || worker.isDemo) && (
-                      <Button type="button" className="min-h-10 bg-gradient-to-r from-[#07243D] to-[#007B94] text-white" onClick={() => setShowVerifyModal(true)}>
+                      <Button type="button" className="cta-shine min-h-10 bg-gradient-to-r from-[#07243D] to-[#007B94] text-white hover:from-[#007B94] hover:to-[#07243D]" onClick={() => setShowVerifyModal(true)}>
                         {blueTickReq?.status === 'pending'
                           ? (hi ? 'भुगतान रेफरेंस अपडेट करें' : 'Update payment ref')
                           : (hi ? '₹399 Gold Tick खरीदें' : 'Buy ₹399 Gold Tick')}

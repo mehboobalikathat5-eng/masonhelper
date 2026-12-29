@@ -450,3 +450,44 @@
   .site-header-brand .size-10 { width: 1.85rem; height: 1.85rem; border-radius: 0.5rem; }
   .site-header-brand .size-5 { width: 0.98rem; height: 0.98rem; }
 }
+
+/* Smooth left-to-right light sweep (shimmer sheen) for primary CTA buttons. */
+.cta-shine {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.cta-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.42) 50%,
+    transparent 100%
+  );
+  transform: translateX(-160%) skewX(-20deg);
+  animation: cta-light-sweep 3s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+.cta-shine:disabled::after {
+  display: none;
+}
+@keyframes cta-light-sweep {
+  0% {
+    transform: translateX(-160%) skewX(-20deg);
+  }
+  52%,
+  100% {
+    transform: translateX(320%) skewX(-20deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cta-shine::after {
+    animation: none;
+    display: none;
+  }
+}

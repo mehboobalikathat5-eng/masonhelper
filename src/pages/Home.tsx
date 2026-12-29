@@ -362,7 +362,7 @@ export default function Home() {
     </header>
     <main>
     <section className="hero">
-        <div className="hero-copy"><p className="eyebrow">{hi ? 'काम के लिए, अपने लोग' : 'Local people for the work'}</p><h1 className="font-bold">{hi ? 'अपने पास चुनाई मिस्त्री, टाइल मिस्त्री, वेलदार और ठेकेदार खोजें।' : 'Find brick and tile masons, labourers and contractors nearby.'}</h1><p>{hi ? 'चुनाई, टाइल, प्लंबिंग और दूसरे निर्माण कामों के लिए स्थानीय हुनर खोजें।' : 'Find local skills for brickwork, tiling, plumbing and more.'}</p><a className="button button-light" href="#search" onClick={() => window.setTimeout(() => document.getElementById('trade-select')?.focus(), 0)}>{hi ? 'खोजें' : 'Find workers'} <ArrowRight size={18} /></a></div>
+        <div className="hero-copy"><p className="eyebrow">{hi ? 'काम के लिए, अपने लोग' : 'Local people for the work'}</p><h1 className="font-bold">{hi ? 'अपने पास चुनाई मिस्त्री, टाइल मिस्त्री, वेलदार और ठेकेदार खोजें।' : 'Find brick and tile masons, labourers and contractors nearby.'}</h1><p>{hi ? 'चुनाई, टाइल, प्लंबिंग और दूसरे निर्माण कामों के लिए स्थानीय हुनर खोजें।' : 'Find local skills for brickwork, tiling, plumbing and more.'}</p><a className="button button-light cta-shine" href="#search" onClick={() => window.setTimeout(() => document.getElementById('trade-select')?.focus(), 0)}>{hi ? 'खोजें' : 'Find workers'} <ArrowRight size={18} /></a></div>
         <div className="hero-photo"><img src="/images/hero-bricklaying.webp" width="1200" height="800" alt={hi ? 'राजमिस्त्री ईंट की दीवार बना रहा है' : 'A mason carefully laying a brick wall'} /></div>
       </section>
       <section className="search-section bg-[var(--samiti-section-bg)] text-foreground" aria-labelledby="samiti-heading" id="search">
@@ -388,7 +388,7 @@ export default function Home() {
           <Select value={selectedGramPanchayat} disabled={!selectedSamiti || !gramPanchayats.length} onValueChange={value => { setSelectedGramPanchayat(value); setSearchMessage(''); setSearchError(''); setAreaResults([]) }}>
             <SelectTrigger id="gram-select" className="min-h-11 w-full"><SelectValue placeholder={hi ? 'ग्राम पंचायत चुनें' : 'Choose a gram panchayat'} /></SelectTrigger><SelectContent>{gramPanchayats.map(item => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent>
           </Select></div>
-          <button className="button search-submit" type="submit" disabled={searching || !trade || !state || !selectedDistrict || !selectedSamiti || !selectedGramPanchayat}>{searching ? (hi ? 'खोज रहे हैं…' : 'Searching…') : (hi ? 'खोज' : 'Search')} <ArrowRight size={18} /></button>
+          <button className="button search-submit cta-shine" type="submit" disabled={searching || !trade || !state || !selectedDistrict || !selectedSamiti || !selectedGramPanchayat}>{searching ? (hi ? 'खोज रहे हैं…' : 'Searching…') : (hi ? 'खोज' : 'Search')} <ArrowRight size={18} /></button>
         </form>
         {areaResults.length > 0 && (
           <div className="mt-5 grid gap-3">

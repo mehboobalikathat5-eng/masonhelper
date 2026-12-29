@@ -787,20 +787,20 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
               {notice && <p role="status" aria-live="polite" className={noticeClass}>{notice}</p>}
 
               {mode === 'register' ? (
-                <Button type="submit" disabled={submitting} className="min-h-12 w-full bg-gradient-to-r from-[#07243d] to-[#007b94] text-sm font-bold text-white shadow-md hover:from-[#007b94] hover:to-[#07243d]">
+                <Button type="submit" disabled={submitting} className="min-h-12 w-full bg-gradient-to-r from-[#07243d] to-[#007b94] text-sm font-bold text-white shadow-md hover:from-[#007b94] hover:to-[#07243d] cta-shine">
                   {submitting ? (hi ? 'पंजीकरण हो रहा है…' : 'Registering…') : (hi ? 'पंजीकरण पूरा करें' : 'Complete registration')}
                 </Button>
               ) : mode === 'phone' ? (
                 confirmationResult ? (
                   <div className="grid gap-2">
-                    <Button type="button" disabled={submitting} onClick={() => void handleVerifyOtp()} className="min-h-12 w-full bg-gradient-to-r from-[#07243d] to-[#007b94] text-sm font-bold text-white shadow-md hover:from-[#007b94] hover:to-[#07243d]">{submitting ? (hi ? 'सत्यापित हो रहा है…' : 'Verifying…') : (hi ? 'OTP सत्यापित करें और लॉगिन करें' : 'Verify OTP & Sign in')}</Button>
+                    <Button type="button" disabled={submitting} onClick={() => void handleVerifyOtp()} className="min-h-12 w-full bg-gradient-to-r from-[#07243d] to-[#007b94] text-sm font-bold text-white shadow-md hover:from-[#007b94] hover:to-[#07243d] cta-shine">{submitting ? (hi ? 'सत्यापित हो रहा है…' : 'Verifying…') : (hi ? 'OTP सत्यापित करें और लॉगिन करें' : 'Verify OTP & Sign in')}</Button>
                     <Button type="button" variant="outline" disabled={submitting} onClick={() => { clearRecaptcha(); setConfirmationResult(null); setOtpCode(''); setNotice('') }} className="min-h-10 w-full">{hi ? 'नंबर बदलें / फिर से OTP भेजें' : 'Change number / Resend OTP'}</Button>
                   </div>
                 ) : (
-                  <Button type="button" disabled={submitting} onClick={() => void handleSendOtp()} className="min-h-12 w-full bg-gradient-to-r from-[#07243d] to-[#007b94] text-sm font-bold text-white shadow-md hover:from-[#007b94] hover:to-[#07243d]">{submitting ? (hi ? 'OTP भेजा जा रहा है…' : 'Sending OTP…') : (hi ? 'OTP भेजें' : 'Send OTP')}</Button>
+                  <Button type="button" disabled={submitting} onClick={() => void handleSendOtp()} className="min-h-12 w-full bg-gradient-to-r from-[#07243d] to-[#007b94] text-sm font-bold text-white shadow-md hover:from-[#007b94] hover:to-[#07243d] cta-shine">{submitting ? (hi ? 'OTP भेजा जा रहा है…' : 'Sending OTP…') : (hi ? 'OTP भेजें' : 'Send OTP')}</Button>
                 )
               ) : (
-                <Button type="submit" disabled={submitting} className="min-h-12 w-full bg-gradient-to-r from-[#07243d] to-[#007b94] text-sm font-bold text-white shadow-md hover:from-[#007b94] hover:to-[#07243d]">
+                <Button type="submit" disabled={submitting} className="min-h-12 w-full bg-gradient-to-r from-[#07243d] to-[#007b94] text-sm font-bold text-white shadow-md hover:from-[#007b94] hover:to-[#07243d] cta-shine">
                   {submitting ? (hi ? 'लॉगिन हो रहा है…' : 'Signing in…') : (hi ? 'लॉगिन करें' : 'Sign in')}
                 </Button>
               )}

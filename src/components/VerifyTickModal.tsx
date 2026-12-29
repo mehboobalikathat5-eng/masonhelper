@@ -416,7 +416,7 @@ export function VerifyTickModal({
               type="button"
               disabled={busy}
               onClick={() => void handleRazorpayPay()}
-              className="min-h-12 w-full bg-gradient-to-r from-[#07243D] to-[#007B94] text-base font-bold text-white shadow-md hover:from-[#007B94] hover:to-[#07243D]"
+              className="cta-shine min-h-12 w-full bg-gradient-to-r from-[#07243D] to-[#007B94] text-base font-bold text-white shadow-md hover:from-[#007B94] hover:to-[#07243D]"
             >
               <CreditCard className="size-4" aria-hidden="true" />
               {busy
