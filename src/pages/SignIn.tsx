@@ -15,8 +15,20 @@ import {
   type User,
 } from 'firebase/auth'
 import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore'
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, LogOut, Smartphone } from 'lucide-react'
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  LogOut,
+  Mail,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+} from 'lucide-react'
 import { Brand } from '@/components/Brand'
+import { VerificationTick } from '@/components/VerificationTick'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -56,6 +68,13 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
   const [previewProfile, setPreviewProfile] = useState<{ name: string; trade: string; state: string; district: string; samiti: string; gram: string; uid?: string } | null>(null)
 
   useEffect(() => {
+    const param = new URLSearchParams(location.search).get('mode')
+    if (param === 'login') setMode('login')
+    else if (param === 'phone') setMode('phone')
+    else if (param === 'register') setMode('register')
+  }, [location.search])
+
+  useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, user => {
       setCurrentUser(user)
     })
@@ -93,16 +112,16 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
         setNoticeType('error')
         setNotice(
           hi
-            ? 'कृपया अपना पंजीकृत ईमेल पता (Gmail ID) दर्ज करें। फोन नंबर OTP लॉगिन के लिए Firebase Console में Phone Auth अलग से सेटअप करना होगा।'
-            : 'Please enter your registered email address. Phone OTP login requires enabling Phone Auth in Firebase Console.',
+            ? 'कृपया अपना पंजीकृत ईमेल पता (Gmail ID) दर्ज करें। फोन नंबर OTP से लॉगिन करने के लिए ऊपर OTP टैब चुनें।'
+            : 'Please enter your registered email address. Use the OTP tab above for phone login.',
         )
         return
       }
       setSubmitting(true)
       try {
         await signInWithEmailAndPassword(auth, identifier, password)
-        setNoticeType('success')
-        setNotice(hi ? 'सफलतापूर्वक लॉगिन हो गया।' : 'Signed in successfully.')
+        navigate('/', { replace: true })
+        return
       } catch (error) {
         setNoticeType('error')
         setNotice(getFirebaseErrorMessage(error, hi))
@@ -255,11 +274,11 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
       const user = result.user
       const userSnap = await getDoc(doc(db, 'users', user.uid))
       if (!userSnap.exists()) {
-        navigate('/edit-profile')
+        navigate('/edit-profile', { replace: true })
         return
       }
-      setNoticeType('success')
-      setNotice(hi ? 'Google से सफलतापूर्वक लॉगिन हो गया।' : 'Signed in with Google successfully.')
+      navigate('/', { replace: true })
+      return
     } catch (error) {
       setNoticeType('error')
       setNotice(getFirebaseErrorMessage(error, hi))
@@ -340,13 +359,13 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
       clearRecaptcha()
       const userSnap = await getDoc(doc(db, 'users', user.uid))
       if (!userSnap.exists()) {
-        navigate('/edit-profile')
+        navigate('/edit-profile', { replace: true })
         return
       }
       setConfirmationResult(null)
       setOtpCode('')
-      setNoticeType('success')
-      setNotice(hi ? 'SMS OTP से सफलतापूर्वक लॉगिन हो गया।' : 'Signed in with SMS OTP successfully.')
+      navigate('/', { replace: true })
+      return
     } catch (error) {
       setNoticeType('error')
       setNotice(getFirebaseErrorMessage(error, hi))
@@ -378,171 +397,441 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
 
   const noticeClass =
     noticeType === 'error'
-      ? 'rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm leading-relaxed text-destructive'
+      ? 'rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs font-medium leading-relaxed text-destructive'
       : noticeType === 'success'
-        ? 'rounded-md border border-primary/40 bg-primary/10 px-4 py-3 text-sm leading-relaxed text-foreground'
-        : 'rounded-md border border-border bg-secondary px-4 py-3 text-sm leading-relaxed'
+        ? 'rounded-2xl border border-[var(--brand-cyan)]/40 bg-[var(--brand-cyan-soft)] px-4 py-3 text-xs font-medium leading-relaxed text-[var(--brand-navy)]'
+        : 'rounded-2xl border border-border bg-secondary px-4 py-3 text-xs font-medium leading-relaxed text-foreground'
+
+  const selectClass =
+    'min-h-11 w-full rounded-full border border-input bg-[#f8fafc] px-4 text-sm text-foreground transition-colors focus-visible:border-[var(--brand-cyan)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-cyan)]/40 disabled:opacity-60'
+
+  const inputClass =
+    'min-h-11 rounded-full border-input bg-[#f8fafc] px-4 text-sm focus-visible:border-[var(--brand-cyan)] focus-visible:ring-[var(--brand-cyan)]/25'
+
+  const switchMode = (nextMode: 'login' | 'register' | 'phone') => {
+    clearRecaptcha()
+    setConfirmationResult(null)
+    setOtpCode('')
+    setNotice('')
+    setSavedNotice('')
+    setMode(nextMode)
+  }
 
   return (
-    <><main className="min-h-dvh bg-secondary px-gutter py-8 sm:py-12">
-      <div className="mx-auto max-w-2xl">
-        <header className="flex items-center justify-between gap-3">
-          <Link to="/" aria-label={hi ? 'Mason & Helper का होम पेज' : 'Mason & Helper home'} className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"><Brand /></Link>
-          <div className="flex items-center gap-3"><label className="flex min-h-11 items-center gap-2 text-sm font-medium"><span className="sr-only">{hi ? 'भाषा चुनें' : 'Choose language'}</span><select aria-label={hi ? 'भाषा चुनें' : 'Choose language'} value={language} onChange={event => setLanguage(event.target.value as 'hi' | 'en')} className="min-h-11 rounded-full border border-input bg-card px-4 text-sm font-medium text-foreground"><option value="hi">हिंदी</option><option value="en">English</option></select></label><Button variant="outline" asChild className="min-h-11 shrink-0"><Link to="/"><ArrowLeft aria-hidden="true" className="mr-2 size-4" />{hi ? 'होम' : 'Home'}</Link></Button></div>
+    <main className="relative min-h-dvh overflow-x-clip bg-[radial-gradient(circle_at_12%_12%,#0d4a75_0%,#07243d_48%,#04182a_100%)] px-gutter py-5 sm:py-8">
+      {/* Subtle live ambient glowing cyan orbs */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -left-24 -top-24 size-80 rounded-full bg-[#00a8c8]/25 blur-3xl motion-safe:animate-pulse" />
+        <div className="absolute -bottom-32 -right-24 size-96 rounded-full bg-[#00a8c8]/20 blur-3xl" />
+        <div className="absolute left-1/2 top-1/3 size-72 -translate-x-1/2 rounded-full bg-[#38bdf8]/10 blur-3xl" />
+      </div>
+
+      <div className={`relative z-10 mx-auto ${mode === 'register' ? 'max-w-[64rem]' : 'max-w-[56rem]'}`}>
+        {/* Top Floating Glass Header */}
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            to="/"
+            aria-label={hi ? 'Mason & Helper का होम पेज' : 'Mason & Helper home'}
+            className="rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--brand-cyan)]"
+          >
+            <Brand light />
+          </Link>
+          <div className="flex items-center gap-2.5">
+            <label className="flex min-h-10 items-center text-sm font-medium">
+              <span className="sr-only">{hi ? 'भाषा चुनें' : 'Choose language'}</span>
+              <select
+                aria-label={hi ? 'भाषा चुनें' : 'Choose language'}
+                value={language}
+                onChange={event => setLanguage(event.target.value as 'hi' | 'en')}
+                className="min-h-10 cursor-pointer rounded-full border border-white/25 bg-white/10 px-4 text-sm font-medium text-white backdrop-blur-md transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-cyan)] [&>option]:bg-[#07243d] [&>option]:text-white"
+              >
+                <option value="hi">हिंदी</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            <Button
+              variant="outline"
+              asChild
+              className="min-h-10 shrink-0 border-white/25 bg-white/10 text-white backdrop-blur-md hover:border-white/50 hover:bg-white hover:text-[#07243d]"
+            >
+              <Link to="/">
+                <ArrowLeft aria-hidden="true" className="size-4" />
+                {hi ? 'होम' : 'Home'}
+              </Link>
+            </Button>
+          </div>
         </header>
-        <section className="mt-8 rounded-xl border border-border bg-card p-5 shadow-raised sm:mt-12 sm:p-9">
+
+        {/* Main Split Auth Card */}
+        <section className="mt-6 grid overflow-hidden rounded-[1.5rem] border border-white/15 bg-white shadow-[0_28px_72px_rgba(4,24,42,0.5)] sm:mt-8 lg:grid-cols-[0.88fr_1.12fr]">
           <h1 className="sr-only">{hi ? 'पंजीकरण करें और लॉगिन' : 'Register and login'}</h1>
-          {currentUser && (
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 p-4">
-              <div className="flex items-start gap-2">
-                <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+
+          {/* Left Visual Showcase Panel (rich Navy + Cyan live gradient over masonry photo) */}
+          <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#07243d] p-8 text-white lg:flex">
+            <img
+              src="/images/hero-bricklaying.webp"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 size-full object-cover opacity-25 mix-blend-luminosity"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[linear-gradient(155deg,rgba(7,36,61,0.92)_0%,rgba(7,36,61,0.82)_48%,rgba(0,123,148,0.88)_100%)]"
+            />
+            <div className="relative z-10">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-semibold tracking-wider text-[#9ce8f7] backdrop-blur-sm">
+                www.masonhelpernearby.site
+              </span>
+              <h2 className="mt-5 font-display text-[2.05rem] font-bold leading-[1.16] tracking-tight text-white">
+                {hi ? 'स्थानीय कारीगरों और ग्राहकों का भरोसेमंद मंच' : 'Trusted network for local masons & clients'}
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-white/80">
+                {hi
+                  ? 'चुनाई मिस्त्री, टाइल मिस्त्री, वेलदार और ठेकेदार — एक ही जगह पर सुरक्षित प्रोफ़ाइल और सीधी पहचान।'
+                  : 'Masons, tile fitters, helpers and contractors — verified profiles and instant discovery in one place.'}
+              </p>
+            </div>
+
+            <ul className="relative z-10 mt-8 grid gap-3.5 text-sm">
+              <li className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-sm">
+                <VerificationTick verified size="md" hi={hi} />
                 <div>
-                  <p className="font-semibold">{hi ? 'आप लॉगिन हैं' : 'Signed in'}</p>
-                  <p className="text-sm text-muted-foreground">{currentUser.displayName ? `${currentUser.displayName} · ` : ''}{currentUser.email}</p>
+                  <p className="font-semibold text-white">{hi ? 'Gold Verified Tick' : 'Gold Verified Tick'}</p>
+                  <p className="text-xs text-white/75">{hi ? '₹399 सत्यापन से ज़्यादा भरोसा' : 'Build trust with ₹399 verification'}</p>
                 </div>
+              </li>
+              <li className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-sm">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--brand-cyan)]/30 text-[#7fe1f3]">
+                  <Sparkles className="size-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="font-semibold text-white">{hi ? 'डिजिटल पहचान कार्ड' : 'Digital Worker ID Card'}</p>
+                  <p className="text-xs text-white/75">{hi ? 'प्रोफ़ाइल फोटो, काम और 4 गैलरी तस्वीरें' : 'Profile photo, trade & work gallery'}</p>
+                </div>
+              </li>
+              <li className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-sm">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--brand-cyan)]/30 text-[#7fe1f3]">
+                  <ShieldCheck className="size-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="font-semibold text-white">{hi ? 'पूरी गोपनीयता सुरक्षा' : 'Private & Protected'}</p>
+                  <p className="text-xs text-white/75">{hi ? 'फ़ोन नंबर और ईमेल सार्वजनिक नहीं दिखते' : 'Phone and email stay owner-only'}</p>
+                </div>
+              </li>
+            </ul>
+          </aside>
+
+          {/* Right Form Panel */}
+          <div className="p-5 sm:p-7 lg:p-8">
+            {/* Compact Mobile Accent Header */}
+            <div className="mb-4 flex items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-[#07243d] to-[#007b94] px-4 py-3 text-white lg:hidden">
+              <div className="min-w-0">
+                <p className="font-display text-base font-bold leading-tight">
+                  {hi ? 'Mason & Helper' : 'Mason & Helper'}
+                </p>
+                <p className="truncate text-[11px] text-white/80">www.masonhelpernearby.site</p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button asChild className="min-h-11">
-                  <Link to="/edit-profile">{hi ? 'प्रोफ़ाइल जानकारी जोड़ें / बदलें' : 'Add / Edit details'}</Link>
-                </Button>
-                <Button asChild variant="outline" className="min-h-11">
-                  <Link to={`/profile/${currentUser.uid}`}>{hi ? 'मेरी प्रोफ़ाइल' : 'My profile'}</Link>
-                </Button>
-                <Button type="button" variant="outline" className="min-h-11" disabled={submitting} onClick={handleSignOut}>
-                  <LogOut className="mr-2 size-4" aria-hidden="true" />{hi ? 'लॉगआउट' : 'Log out'}
-                </Button>
-              </div>
+              <VerificationTick verified size="md" hi={hi} />
             </div>
-          )}
-          <form key={mode} className="mt-6 grid gap-5" onSubmit={handleSubmit}>
-            {mode === 'register' ? <>
-            <h2 className="font-display text-3xl font-semibold leading-tight">{hi ? 'पंजीकरण करें' : 'Register'}</h2>
-            {fields.map(field => <div key={field.id} className="grid gap-2">
-              <Label htmlFor={field.id}>{field.label}{field.required && <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span>}</Label>
-              <Input id={field.id} name={field.name} type={field.type} autoComplete={field.autoComplete} required={field.required} className="min-h-11" />
-            </div>)}
-            <div className="grid gap-2">
-              <Label htmlFor="date-of-birth">{hi ? 'जन्मतिथि' : 'Date of Birth'} <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span></Label>
-              <Input id="date-of-birth" name="date-of-birth" type="date" required max={new Date(new Date().setFullYear(new Date().getFullYear() - 18)).toISOString().slice(0, 10)} className="min-h-11" />
-              <p className="text-xs text-muted-foreground">{hi ? 'केवल 18 वर्ष या उससे अधिक आयु के लिए।' : 'You must be at least 18 years old.'}</p>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="gender">{hi ? 'लिंग' : 'Gender'}</Label>
-              <select id="gender" name="gender" defaultValue="male" className="min-h-11 rounded-md border border-input bg-background px-3 text-foreground focus-visible:outline-2 focus-visible:outline-ring"><option value="male">{hi ? 'पुरुष' : 'Male'}</option></select>
-            </div>
-            <fieldset className="grid gap-4 rounded-lg border border-border p-4">
-              <legend className="px-2 font-semibold">{hi ? 'काम और पता' : 'Work and address'}</legend>
-              <div className="grid gap-2"><Label htmlFor="work-type">{hi ? 'काम का प्रकार' : 'Work type'}</Label><select id="work-type" name="work-type" required value={selectedTrade} onChange={event => setSelectedTrade(event.target.value)} className="min-h-11 rounded-md border border-input bg-background px-3"><option value="">{hi ? 'काम चुनें' : 'Choose work'}</option>{TRADE_OPTIONS.map(item => <option key={item.en} value={item.en}>{hi ? item.hi : item.en}</option>)}</select></div>
-              <div className="grid gap-2"><Label htmlFor="work-state">{hi ? 'राज्य' : 'State'}</Label><select id="work-state" name="state" required value={selectedState} onChange={event => { setSelectedState(event.target.value); setSelectedDistrict(''); setSelectedSamiti(''); setSelectedGramPanchayat('') }} className="min-h-11 rounded-md border border-input bg-background px-3"><option value="">{hi ? 'राज्य चुनें' : 'Choose state'}</option>{stateOptions.map(([hindi, english]) => <option key={english} value={hindi}>{hi ? hindi : english}</option>)}</select></div>
-              <div className="grid gap-2"><Label htmlFor="work-district">{hi ? 'ज़िला' : 'District'}</Label><select id="work-district" name="district" required value={selectedDistrict} onChange={event => { setSelectedDistrict(event.target.value); setSelectedSamiti(''); setSelectedGramPanchayat('') }} className="min-h-11 rounded-md border border-input bg-background px-3"><option value="">{hi ? 'ज़िला चुनें' : 'Choose district'}</option>{districtOptions.map(([hindi, english]) => <option key={english} value={hindi}>{`${hindi} (${english})`}</option>)}</select></div>
-              <div className="grid gap-2"><Label htmlFor="work-samiti">{hi ? 'पंचायत समिति' : 'Panchayat Samiti'}</Label><select id="work-samiti" name="panchayat-samiti" required value={selectedSamiti} onChange={event => { setSelectedSamiti(event.target.value); setSelectedGramPanchayat('') }} disabled={!selectedDistrict || !samitiOptions.length} className="min-h-11 rounded-md border border-input bg-background px-3 disabled:opacity-60"><option value="">{hi ? (selectedDistrict === 'भीलवाड़ा' ? 'पंचायत समिति चुनें' : 'इस ज़िले की सूची अभी उपलब्ध नहीं') : (selectedDistrict === 'भीलवाड़ा' ? 'Choose panchayat samiti' : 'List not available for this district')}</option>{samitiOptions.map(([hindi, english]) => <option key={english} value={hindi}>{hi ? hindi : english}</option>)}</select>{selectedDistrict && !samitiOptions.length && <p className="text-sm text-muted-foreground">{hi ? 'इस prototype में पंचायत समिति/ग्राम पंचायत की पूरी सूची उपलब्ध नहीं है।' : 'The complete samiti/gram panchayat list is not available in this prototype.'}</p>}</div>
-              <div className="grid gap-2"><Label htmlFor="work-gram">{hi ? 'ग्राम पंचायत' : 'Gram Panchayat'}</Label><select id="work-gram" name="gram-panchayat" required value={selectedGramPanchayat} onChange={event => setSelectedGramPanchayat(event.target.value)} disabled={!selectedSamiti} className="min-h-11 rounded-md border border-input bg-background px-3 disabled:opacity-60"><option value="">{hi ? 'ग्राम पंचायत चुनें' : 'Choose gram panchayat'}</option>{gramOptions.map(item => { const [hindi, english] = item.split(' / '); return <option key={item} value={hindi}>{hi ? hindi : english}</option> })}</select></div>
-              <p className="text-sm leading-relaxed text-muted-foreground">{hi ? 'आपका फ़ोन नंबर, ईमेल और जन्मतिथि निजी रहते हैं (केवल आपके लिए)। निर्देशिका में केवल नाम, काम और क्षेत्र दिखेगा।' : 'Your phone number, email and date of birth stay private (owner-only). Only your name, trade and area appear in the public directory.'}</p>
-              {savedNotice && <p className="text-sm font-semibold text-foreground" role="status">{savedNotice}</p>}
-            </fieldset>
-            {previewProfile && <section className="rounded-panel border border-border bg-secondary p-5" aria-labelledby="profile-preview-title"><h3 id="profile-preview-title" className="font-display text-2xl font-semibold">{hi ? 'दूसरे उपयोगकर्ताओं को ऐसा दिखेगा' : 'What other users will see'}</h3><dl className="mt-4 grid gap-3 sm:grid-cols-2"><div><dt className="text-sm text-muted-foreground">{hi ? 'नाम' : 'Name'}</dt><dd className="font-semibold">{previewProfile.name}</dd></div><div><dt className="text-sm text-muted-foreground">{hi ? 'काम' : 'Work'}</dt><dd className="font-semibold">{previewProfile.trade}</dd></div><div><dt className="text-sm text-muted-foreground">{hi ? 'राज्य' : 'State'}</dt><dd>{previewProfile.state}</dd></div><div><dt className="text-sm text-muted-foreground">{hi ? 'ज़िला' : 'District'}</dt><dd>{formatDistrict(previewProfile.district)}</dd></div><div><dt className="text-sm text-muted-foreground">{hi ? 'पंचायत समिति' : 'Panchayat Samiti'}</dt><dd>{previewProfile.samiti}</dd></div><div><dt className="text-sm text-muted-foreground">{hi ? 'ग्राम पंचायत' : 'Gram Panchayat'}</dt><dd>{previewProfile.gram}</dd></div></dl>{previewProfile.uid && <Button asChild className="mt-4 min-h-11"><Link to={`/profile/${previewProfile.uid}`}>{hi ? 'अपनी प्रोफ़ाइल देखें' : 'View your profile'}</Link></Button>}</section>}
-            <div className="grid gap-2">
-              <Label htmlFor="register-password">{hi ? 'पासवर्ड सेट करें' : 'Set password'} <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span></Label>
-              <div className="relative">
-                <Input id="register-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} required className="min-h-11 pr-12" />
-                <button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? (hi ? 'पासवर्ड छिपाएँ' : 'Hide password') : (hi ? 'पासवर्ड दिखाएँ' : 'Show password')} className="absolute inset-y-0 right-0 grid min-h-11 w-11 place-items-center rounded-r-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">{showPassword ? <EyeOff aria-hidden="true" className="size-5" /> : <Eye aria-hidden="true" className="size-5" />}</button>
-              </div>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="confirm-password">{hi ? 'पासवर्ड की पुष्टि करें' : 'Confirm Password'} <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span></Label>
-              <div className="relative">
-                <Input id="confirm-password" name="confirm-password" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} required className="min-h-11 pr-12" />
-                <button type="button" onClick={() => setShowConfirmPassword(value => !value)} aria-label={showConfirmPassword ? (hi ? 'पुष्टि पासवर्ड छिपाएँ' : 'Hide confirmation password') : (hi ? 'पुष्टि पासवर्ड दिखाएँ' : 'Show confirmation password')} className="absolute inset-y-0 right-0 grid min-h-11 w-11 place-items-center rounded-r-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">{showConfirmPassword ? <EyeOff aria-hidden="true" className="size-5" /> : <Eye aria-hidden="true" className="size-5" />}</button>
-              </div>
-            </div>
-            </> : mode === 'phone' ? <>
-            <h2 className="font-display text-3xl font-semibold leading-tight">{hi ? 'फोन OTP से लॉगिन' : 'Phone OTP Login'}</h2>
-            <div className="grid gap-2">
-              <Label htmlFor="phone-number">{hi ? 'मोबाइल नंबर (+91)' : 'Mobile number (+91)'} <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span></Label>
-              <Input
-                id="phone-number"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={phoneNumber}
-                onChange={event => setPhoneNumber(event.target.value)}
-                disabled={Boolean(confirmationResult) || submitting}
-                className="min-h-11"
-                placeholder={hi ? '9876543210' : '9876543210'}
-              />
-              <p className="text-xs text-muted-foreground">{hi ? '10 अंकों का भारतीय नंबर लिखने पर +91 अपने आप जुड़ जाएगा।' : 'A 10-digit Indian number automatically uses +91.'}</p>
-            </div>
-            {confirmationResult && (
-              <div className="grid gap-2">
-                <Label htmlFor="otp-code">{hi ? '6 अंकों का OTP' : '6-digit OTP'} <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span></Label>
-                <Input
-                  id="otp-code"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  value={otpCode}
-                  onChange={event => setOtpCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
-                  className="min-h-11 font-mono tracking-widest"
-                  placeholder="123456"
-                />
+
+            {currentUser && (
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--brand-cyan)]/40 bg-[var(--brand-cyan-soft)] p-3.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <CheckCircle2 className="size-5 shrink-0 text-[var(--brand-cyan-dark)]" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-[var(--brand-navy)]">{hi ? 'आप पहले से लॉगिन हैं' : 'Already signed in'}</p>
+                    <p className="truncate text-xs text-muted-foreground">{currentUser.displayName ? `${currentUser.displayName} · ` : ''}{currentUser.email || currentUser.phoneNumber}</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Button asChild size="sm" className="min-h-9">
+                    <Link to="/">{hi ? 'होम पेज' : 'Home'}</Link>
+                  </Button>
+                  <Button asChild size="sm" variant="outline" className="min-h-9 bg-white">
+                    <Link to={`/profile/${currentUser.uid}`}>{hi ? 'प्रोफ़ाइल' : 'Profile'}</Link>
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" className="min-h-9 border-destructive/30 bg-white text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={submitting} onClick={handleSignOut}>
+                    <LogOut className="size-3.5" aria-hidden="true" />{hi ? 'लॉगआउट' : 'Log out'}
+                  </Button>
+                </div>
               </div>
             )}
-            <div id="recaptcha-container" />
-            </> : <>
-            <h2 className="font-display text-3xl font-semibold leading-tight">{hi ? 'लॉगिन करें' : 'Login'}</h2>
-            <div className="grid gap-2">
-              <Label htmlFor="login-identifier">{hi ? 'ईमेल पता (Gmail ID)' : 'Email address (Gmail ID)'} <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span></Label>
-              <Input id="login-identifier" name="login-identifier" type="email" autoComplete="email" required value={loginEmail} onChange={event => setLoginEmail(event.target.value)} className="min-h-11" placeholder={hi ? 'example@gmail.com' : 'example@gmail.com'} />
+
+            {/* Segmented Mode Switcher Tabs */}
+            <div className="grid grid-cols-3 gap-1 rounded-full border border-[var(--border)] bg-[#eef4f8] p-1" role="tablist" aria-label={hi ? 'लॉगिन विकल्प' : 'Sign-in options'}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'login'}
+                onClick={() => switchMode('login')}
+                className={`min-h-10 cursor-pointer rounded-full px-3 text-sm font-semibold transition-all ${
+                  mode === 'login'
+                    ? 'bg-[#07243d] text-white shadow-sm'
+                    : 'text-[var(--brand-navy)]/75 hover:text-[var(--brand-navy)]'
+                }`}
+              >
+                {hi ? 'लॉगिन' : 'Login'}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'register'}
+                onClick={() => switchMode('register')}
+                className={`min-h-10 cursor-pointer rounded-full px-3 text-sm font-semibold transition-all ${
+                  mode === 'register'
+                    ? 'bg-[#07243d] text-white shadow-sm'
+                    : 'text-[var(--brand-navy)]/75 hover:text-[var(--brand-navy)]'
+                }`}
+              >
+                {hi ? 'पंजीकरण' : 'Register'}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'phone'}
+                onClick={() => switchMode('phone')}
+                className={`min-h-10 cursor-pointer rounded-full px-3 text-sm font-semibold transition-all ${
+                  mode === 'phone'
+                    ? 'bg-[#07243d] text-white shadow-sm'
+                    : 'text-[var(--brand-navy)]/75 hover:text-[var(--brand-navy)]'
+                }`}
+              >
+                {hi ? 'OTP' : 'OTP'}
+              </button>
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="password">Password <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span></Label>
-              <div className="relative">
-                <Input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" minLength={8} required className="min-h-11 pr-12" />
-                <button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? (hi ? 'पासवर्ड छिपाएँ' : 'Hide password') : (hi ? 'पासवर्ड दिखाएँ' : 'Show password')} className="absolute inset-y-0 right-0 grid min-h-11 w-11 place-items-center rounded-r-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">{showPassword ? <EyeOff aria-hidden="true" className="size-5" /> : <Eye aria-hidden="true" className="size-5" />}</button>
-              </div>
-            </div>
-            <div className="mt-1 text-right">
-              <button type="button" disabled={submitting} onClick={handleForgotPassword} className="min-h-11 rounded-md px-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{hi ? 'पासवर्ड भूल गए?' : 'Forgot Password?'}</button>
-            </div>
-            </>}
-            {notice && <p role="status" aria-live="polite" className={noticeClass}>{notice}</p>}
-            <p className="text-xs leading-relaxed text-muted-foreground">{hi ? 'यह फ़ॉर्म Firebase Authentication और Cloud Firestore (project: fir-testing-1abed) से जुड़ा है।' : 'This form is connected to Firebase Authentication and Cloud Firestore (project: fir-testing-1abed).'}</p>
-            {mode === 'register' ? (
-              <Button type="submit" disabled={submitting} className="mt-1 min-h-11 w-full">{submitting ? (hi ? 'पंजीकरण हो रहा है…' : 'Registering…') : (hi ? 'पंजीकरण करें' : 'Register')}</Button>
-            ) : mode === 'phone' ? (
-              confirmationResult ? (
-                <div className="grid gap-2">
-                  <Button type="button" disabled={submitting} onClick={() => void handleVerifyOtp()} className="min-h-11 w-full">{submitting ? (hi ? 'सत्यापित हो रहा है…' : 'Verifying…') : (hi ? 'OTP सत्यापित करें' : 'Verify OTP')}</Button>
-                  <Button type="button" variant="outline" disabled={submitting} onClick={() => { clearRecaptcha(); setConfirmationResult(null); setOtpCode(''); setNotice('') }} className="min-h-11 w-full">{hi ? 'नंबर बदलें / फिर से OTP भेजें' : 'Change number / Resend OTP'}</Button>
-                </div>
+
+            <form key={mode} className="mt-5 grid gap-4" onSubmit={handleSubmit}>
+              {mode === 'register' ? (
+                <>
+                  <div>
+                    <h2 className="font-display text-2xl font-bold leading-tight text-[var(--brand-navy)] sm:text-[1.75rem]">
+                      {hi ? 'नया खाता बनाएँ' : 'Create your account'}
+                    </h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {hi ? 'अपनी कारीगर जानकारी भरें और तुरंत निर्देशिका में जुड़ें।' : 'Add your worker details to join the directory.'}
+                    </p>
+                  </div>
+                  <div className="grid gap-3.5 sm:grid-cols-2">
+                    {fields.map(field => (
+                      <div key={field.id} className={`grid gap-1.5 ${field.id === 'gmail-id' ? 'sm:col-span-2' : ''}`}>
+                        <Label htmlFor={field.id} className="text-xs font-semibold text-[var(--brand-navy)]">
+                          {field.label}
+                          {field.required && <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span>}
+                        </Label>
+                        <Input id={field.id} name={field.name} type={field.type} autoComplete={field.autoComplete} required={field.required} className={inputClass} />
+                      </div>
+                    ))}
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="date-of-birth" className="text-xs font-semibold text-[var(--brand-navy)]">
+                        {hi ? 'जन्मतिथि' : 'Date of Birth'} <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span>
+                      </Label>
+                      <Input id="date-of-birth" name="date-of-birth" type="date" required max={new Date(new Date().setFullYear(new Date().getFullYear() - 18)).toISOString().slice(0, 10)} className={inputClass} />
+                      <p className="text-[11px] text-muted-foreground">{hi ? 'न्यूनतम आयु 18 वर्ष।' : 'Must be at least 18 years old.'}</p>
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="gender" className="text-xs font-semibold text-[var(--brand-navy)]">{hi ? 'लिंग' : 'Gender'}</Label>
+                      <select id="gender" name="gender" defaultValue="male" className={selectClass}><option value="male">{hi ? 'पुरुष' : 'Male'}</option></select>
+                    </div>
+                  </div>
+                  <fieldset className="grid gap-3.5 rounded-2xl border border-[var(--border)] bg-[var(--brand-cyan-soft)]/35 p-4 sm:grid-cols-2">
+                    <legend className="px-2 text-xs font-bold uppercase tracking-wider text-[var(--brand-cyan-dark)]">{hi ? 'काम और क्षेत्र' : 'Work & area'}</legend>
+                    <div className="grid gap-1.5 sm:col-span-2">
+                      <Label htmlFor="work-type" className="text-xs font-semibold text-[var(--brand-navy)]">{hi ? 'काम का प्रकार' : 'Work type'}</Label>
+                      <select id="work-type" name="work-type" required value={selectedTrade} onChange={event => setSelectedTrade(event.target.value)} className={selectClass}><option value="">{hi ? 'काम चुनें' : 'Choose work'}</option>{TRADE_OPTIONS.map(item => <option key={item.en} value={item.en}>{hi ? item.hi : item.en}</option>)}</select>
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="work-state" className="text-xs font-semibold text-[var(--brand-navy)]">{hi ? 'राज्य' : 'State'}</Label>
+                      <select id="work-state" name="state" required value={selectedState} onChange={event => { setSelectedState(event.target.value); setSelectedDistrict(''); setSelectedSamiti(''); setSelectedGramPanchayat('') }} className={selectClass}><option value="">{hi ? 'राज्य चुनें' : 'Choose state'}</option>{stateOptions.map(([hindi, english]) => <option key={english} value={hindi}>{hi ? hindi : english}</option>)}</select>
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="work-district" className="text-xs font-semibold text-[var(--brand-navy)]">{hi ? 'ज़िला' : 'District'}</Label>
+                      <select id="work-district" name="district" required value={selectedDistrict} onChange={event => { setSelectedDistrict(event.target.value); setSelectedSamiti(''); setSelectedGramPanchayat('') }} className={selectClass}><option value="">{hi ? 'ज़िला चुनें' : 'Choose district'}</option>{districtOptions.map(([hindi, english]) => <option key={english} value={hindi}>{`${hindi} (${english})`}</option>)}</select>
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="work-samiti" className="text-xs font-semibold text-[var(--brand-navy)]">{hi ? 'पंचायत समिति' : 'Panchayat Samiti'}</Label>
+                      <select id="work-samiti" name="panchayat-samiti" required value={selectedSamiti} onChange={event => { setSelectedSamiti(event.target.value); setSelectedGramPanchayat('') }} disabled={!selectedDistrict || !samitiOptions.length} className={selectClass}><option value="">{hi ? (selectedDistrict === 'भीलवाड़ा' ? 'पंचायत समिति चुनें' : 'इस ज़िले की सूची अभी उपलब्ध नहीं') : (selectedDistrict === 'भीलवाड़ा' ? 'Choose panchayat samiti' : 'List not available for this district')}</option>{samitiOptions.map(([hindi, english]) => <option key={english} value={hindi}>{hi ? hindi : english}</option>)}</select>
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="work-gram" className="text-xs font-semibold text-[var(--brand-navy)]">{hi ? 'ग्राम पंचायत' : 'Gram Panchayat'}</Label>
+                      <select id="work-gram" name="gram-panchayat" required value={selectedGramPanchayat} onChange={event => setSelectedGramPanchayat(event.target.value)} disabled={!selectedSamiti} className={selectClass}><option value="">{hi ? 'ग्राम पंचायत चुनें' : 'Choose gram panchayat'}</option>{gramOptions.map(item => { const [hindi, english] = item.split(' / '); return <option key={item} value={hindi}>{hi ? hindi : english}</option> })}</select>
+                    </div>
+                    {savedNotice && <p className="text-xs font-semibold text-[var(--brand-cyan-dark)] sm:col-span-2" role="status">{savedNotice}</p>}
+                  </fieldset>
+                  {previewProfile && (
+                    <section className="rounded-2xl border border-[var(--brand-cyan)]/35 bg-[var(--brand-cyan-soft)] p-4" aria-labelledby="profile-preview-title">
+                      <h3 id="profile-preview-title" className="font-display text-xl font-bold text-[var(--brand-navy)]">{hi ? 'दूसरे उपयोगकर्ताओं को ऐसा दिखेगा' : 'Public preview'}</h3>
+                      <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+                        <div><dt className="text-muted-foreground">{hi ? 'नाम' : 'Name'}</dt><dd className="font-semibold">{previewProfile.name}</dd></div>
+                        <div><dt className="text-muted-foreground">{hi ? 'काम' : 'Work'}</dt><dd className="font-semibold">{previewProfile.trade}</dd></div>
+                        <div><dt className="text-muted-foreground">{hi ? 'राज्य' : 'State'}</dt><dd>{previewProfile.state}</dd></div>
+                        <div><dt className="text-muted-foreground">{hi ? 'ज़िला' : 'District'}</dt><dd>{formatDistrict(previewProfile.district)}</dd></div>
+                        <div><dt className="text-muted-foreground">{hi ? 'समिति' : 'Samiti'}</dt><dd>{previewProfile.samiti}</dd></div>
+                        <div><dt className="text-muted-foreground">{hi ? 'ग्राम' : 'Gram'}</dt><dd>{previewProfile.gram}</dd></div>
+                      </dl>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button asChild size="sm" className="min-h-9"><Link to="/">{hi ? 'होम पेज पर जाएँ' : 'Go to Home'}</Link></Button>
+                        {previewProfile.uid && <Button asChild size="sm" variant="outline" className="min-h-9 bg-white"><Link to={`/profile/${previewProfile.uid}`}>{hi ? 'प्रोफ़ाइल देखें' : 'View profile'}</Link></Button>}
+                      </div>
+                    </section>
+                  )}
+                  <div className="grid gap-3.5 sm:grid-cols-2">
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="register-password" className="text-xs font-semibold text-[var(--brand-navy)]">{hi ? 'पासवर्ड सेट करें' : 'Set password'} <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span></Label>
+                      <div className="relative">
+                        <Input id="register-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} required className={`${inputClass} pr-11`} />
+                        <button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? (hi ? 'पासवर्ड छिपाएँ' : 'Hide password') : (hi ? 'पासवर्ड दिखाएँ' : 'Show password')} className="absolute inset-y-0 right-1 grid w-10 cursor-pointer place-items-center rounded-full text-muted-foreground hover:text-foreground">{showPassword ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}</button>
+                      </div>
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="confirm-password" className="text-xs font-semibold text-[var(--brand-navy)]">{hi ? 'पासवर्ड की पुष्टि करें' : 'Confirm Password'} <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span></Label>
+                      <div className="relative">
+                        <Input id="confirm-password" name="confirm-password" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} required className={`${inputClass} pr-11`} />
+                        <button type="button" onClick={() => setShowConfirmPassword(value => !value)} aria-label={showConfirmPassword ? (hi ? 'पुष्टि पासवर्ड छिपाएँ' : 'Hide confirmation password') : (hi ? 'पुष्टि पासवर्ड दिखाएँ' : 'Show confirmation password')} className="absolute inset-y-0 right-1 grid w-10 cursor-pointer place-items-center rounded-full text-muted-foreground hover:text-foreground">{showConfirmPassword ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}</button>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              ) : mode === 'phone' ? (
+                <>
+                  <div>
+                    <h2 className="font-display text-2xl font-bold leading-tight text-[var(--brand-navy)] sm:text-[1.75rem]">
+                      {hi ? 'फोन OTP से लॉगिन' : 'Phone OTP Login'}
+                    </h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {hi ? '10 अंकों का भारतीय मोबाइल नंबर डालें — OTP से तुरंत लॉगिन होगा।' : 'Enter your 10-digit Indian mobile number to sign in with OTP.'}
+                    </p>
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="phone-number" className="text-xs font-semibold text-[var(--brand-navy)]">{hi ? 'मोबाइल नंबर (+91)' : 'Mobile number (+91)'} <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span></Label>
+                    <div className="relative">
+                      <Smartphone className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-[var(--brand-cyan-dark)]" aria-hidden="true" />
+                      <Input
+                        id="phone-number"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        value={phoneNumber}
+                        onChange={event => setPhoneNumber(event.target.value)}
+                        disabled={Boolean(confirmationResult) || submitting}
+                        className={`${inputClass} pl-11`}
+                        placeholder="9876543210"
+                      />
+                    </div>
+                  </div>
+                  {confirmationResult && (
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="otp-code" className="text-xs font-semibold text-[var(--brand-navy)]">{hi ? '6 अंकों का OTP' : '6-digit OTP'} <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span></Label>
+                      <Input
+                        id="otp-code"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        value={otpCode}
+                        onChange={event => setOtpCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                        className={`${inputClass} text-center font-mono text-base tracking-[0.35em]`}
+                        placeholder="123456"
+                      />
+                    </div>
+                  )}
+                  <div id="recaptcha-container" />
+                </>
               ) : (
-                <Button type="button" disabled={submitting} onClick={() => void handleSendOtp()} className="mt-1 min-h-11 w-full">{submitting ? (hi ? 'OTP भेजा जा रहा है…' : 'Sending OTP…') : (hi ? 'OTP भेजें' : 'Send OTP')}</Button>
-              )
-            ) : (
-              <Button type="submit" disabled={submitting} className="mt-1 min-h-11 w-full">{submitting ? (hi ? 'लॉगिन हो रहा है…' : 'Signing in…') : (hi ? 'लॉगिन' : 'Login')}</Button>
-            )}
-          </form>
-           <div className="mt-5 grid gap-3 border-t border-border pt-5">
-             <Button type="button" variant="outline" disabled={submitting} onClick={() => void handleGoogleSignIn()} className="min-h-11 w-full">
-               <svg aria-hidden="true" viewBox="0 0 24 24" className="mr-2 size-4 shrink-0">
-                 <path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.7-.2-2.5H12v4.7h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8Z" />
-                 <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.8-2.1-6.8-5H1.2v3.1A12 12 0 0 0 12 24Z" />
-                 <path fill="#FBBC05" d="M5.2 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.2a12 12 0 0 0 0 10.8l4-3.1Z" />
-                 <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.2 6.6l4 3.1c1-2.9 3.6-4.9 6.8-4.9Z" />
-               </svg>
-               {hi ? 'Google से जारी रखें' : 'Continue with Google'}
-             </Button>
-             {mode !== 'phone' && (
-               <Button type="button" variant="outline" disabled={submitting} onClick={() => { clearRecaptcha(); setConfirmationResult(null); setOtpCode(''); setMode('phone'); setNotice(''); setSavedNotice('') }} className="min-h-11 w-full">
-                 <Smartphone className="mr-2 size-4" aria-hidden="true" />
-                 {hi ? 'फोन OTP से लॉगिन करें' : 'Login with Phone OTP'}
-               </Button>
-             )}
-             <Button type="button" variant="outline" onClick={() => { clearRecaptcha(); setConfirmationResult(null); setOtpCode(''); setMode(mode === 'login' ? 'register' : 'login'); setNotice(''); setSavedNotice('') }} className="min-h-11 w-full">{mode === 'login' ? (hi ? 'नया खाता पंजीकरण करें' : 'Register new account') : (hi ? 'ईमेल से लॉगिन करें' : 'Login with Email')}</Button>
-           </div>
+                <>
+                  <div>
+                    <h2 className="font-display text-2xl font-bold leading-tight text-[var(--brand-navy)] sm:text-[1.75rem]">
+                      {hi ? 'स्वागत है!' : 'Welcome back!'}
+                    </h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {hi ? 'अपने खाते में लॉगिन करें — लॉगिन होते ही होम पेज खुल जाएगा।' : 'Sign in to go straight to the homepage.'}
+                    </p>
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="login-identifier" className="text-xs font-semibold text-[var(--brand-navy)]">{hi ? 'ईमेल पता (Gmail ID)' : 'Email address (Gmail ID)'} <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span></Label>
+                    <div className="relative">
+                      <Mail className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-[var(--brand-cyan-dark)]" aria-hidden="true" />
+                      <Input
+                        id="login-identifier"
+                        name="login-identifier"
+                        type="email"
+                        autoComplete="email"
+                        required
+                        value={loginEmail}
+                        onChange={event => setLoginEmail(event.target.value)}
+                        className={`${inputClass} pl-11`}
+                        placeholder="example@gmail.com"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="password" className="text-xs font-semibold text-[var(--brand-navy)]">{hi ? 'पासवर्ड' : 'Password'} <span className="ml-1 text-destructive" aria-label={hi ? 'अनिवार्य' : 'required'}>*</span></Label>
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={handleForgotPassword}
+                        className="cursor-pointer text-xs font-semibold text-[var(--brand-cyan-dark)] underline-offset-4 hover:underline"
+                      >
+                        {hi ? 'पासवर्ड भूल गए?' : 'Forgot Password?'}
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <LockKeyhole className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-[var(--brand-cyan-dark)]" aria-hidden="true" />
+                      <Input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" minLength={8} required className={`${inputClass} pl-11 pr-11`} />
+                      <button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? (hi ? 'पासवर्ड छिपाएँ' : 'Hide password') : (hi ? 'पासवर्ड दिखाएँ' : 'Show password')} className="absolute inset-y-0 right-1 grid w-10 cursor-pointer place-items-center rounded-full text-muted-foreground hover:text-foreground">{showPassword ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}</button>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {notice && <p role="status" aria-live="polite" className={noticeClass}>{notice}</p>}
+
+              {mode === 'register' ? (
+                <Button type="submit" disabled={submitting} className="min-h-12 w-full bg-gradient-to-r from-[#07243d] to-[#007b94] text-sm font-bold text-white shadow-md hover:from-[#007b94] hover:to-[#07243d]">
+                  {submitting ? (hi ? 'पंजीकरण हो रहा है…' : 'Registering…') : (hi ? 'पंजीकरण पूरा करें' : 'Complete registration')}
+                </Button>
+              ) : mode === 'phone' ? (
+                confirmationResult ? (
+                  <div className="grid gap-2">
+                    <Button type="button" disabled={submitting} onClick={() => void handleVerifyOtp()} className="min-h-12 w-full bg-gradient-to-r from-[#07243d] to-[#007b94] text-sm font-bold text-white shadow-md hover:from-[#007b94] hover:to-[#07243d]">{submitting ? (hi ? 'सत्यापित हो रहा है…' : 'Verifying…') : (hi ? 'OTP सत्यापित करें और लॉगिन करें' : 'Verify OTP & Sign in')}</Button>
+                    <Button type="button" variant="outline" disabled={submitting} onClick={() => { clearRecaptcha(); setConfirmationResult(null); setOtpCode(''); setNotice('') }} className="min-h-10 w-full">{hi ? 'नंबर बदलें / फिर से OTP भेजें' : 'Change number / Resend OTP'}</Button>
+                  </div>
+                ) : (
+                  <Button type="button" disabled={submitting} onClick={() => void handleSendOtp()} className="min-h-12 w-full bg-gradient-to-r from-[#07243d] to-[#007b94] text-sm font-bold text-white shadow-md hover:from-[#007b94] hover:to-[#07243d]">{submitting ? (hi ? 'OTP भेजा जा रहा है…' : 'Sending OTP…') : (hi ? 'OTP भेजें' : 'Send OTP')}</Button>
+                )
+              ) : (
+                <Button type="submit" disabled={submitting} className="min-h-12 w-full bg-gradient-to-r from-[#07243d] to-[#007b94] text-sm font-bold text-white shadow-md hover:from-[#007b94] hover:to-[#07243d]">
+                  {submitting ? (hi ? 'लॉगिन हो रहा है…' : 'Signing in…') : (hi ? 'लॉगिन करें' : 'Sign in')}
+                </Button>
+              )}
+            </form>
+
+            <div className="my-4 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground" aria-hidden="true">
+              <span className="h-px flex-1 bg-border" />
+              <span>{hi ? 'या' : 'OR'}</span>
+              <span className="h-px flex-1 bg-border" />
+            </div>
+
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <Button type="button" variant="outline" disabled={submitting} onClick={() => void handleGoogleSignIn()} className={`min-h-11 w-full bg-white ${mode === 'phone' ? 'sm:col-span-2' : ''}`}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="mr-1.5 size-4 shrink-0">
+                  <path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.7-.2-2.5H12v4.7h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8Z" />
+                  <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.8-2.1-6.8-5H1.2v3.1A12 12 0 0 0 12 24Z" />
+                  <path fill="#FBBC05" d="M5.2 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.2a12 12 0 0 0 0 10.8l4-3.1Z" />
+                  <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.2 6.6l4 3.1c1-2.9 3.6-4.9 6.8-4.9Z" />
+                </svg>
+                {hi ? 'Google से जारी रखें' : 'Google'}
+              </Button>
+              {mode !== 'phone' && (
+                <Button type="button" variant="outline" disabled={submitting} onClick={() => switchMode('phone')} className="min-h-11 w-full bg-white">
+                  <Smartphone className="mr-1.5 size-4 text-[var(--brand-cyan-dark)]" aria-hidden="true" />
+                  {hi ? 'फोन OTP' : 'Phone OTP'}
+                </Button>
+              )}
+            </div>
+          </div>
         </section>
       </div>
-    </main></>
+    </main>
   )
 }
