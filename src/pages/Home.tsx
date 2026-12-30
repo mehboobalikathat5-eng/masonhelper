@@ -432,7 +432,7 @@ export default function Home() {
         <a href="#instagram-link-to-be-added" aria-label="Instagram (link to be added)" title="Instagram link to be added" className="grid size-11 place-items-center rounded-full border border-white/25 bg-white/10 transition-colors hover:border-[var(--brand-cyan)] hover:bg-[var(--brand-cyan)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-cyan)]"><img src="/images/instagram-footer.webp" width="1331" height="1330" alt="Instagram logo" className="size-5 rounded-full object-contain" /></a>
         <a href="#x-link-to-be-added" aria-label="X (link to be added)" title="X link to be added" className="grid size-11 place-items-center rounded-full border border-white/25 bg-white/10 text-white transition-colors hover:border-[var(--brand-cyan)] hover:bg-[var(--brand-cyan)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-cyan)]"><XMark className="size-5" aria-label="X" /></a>
       </nav>
-      <p className="text-left text-sm font-semibold text-white/90">© 2026 Mason &amp; Helper · www.masonhelpernearby.site</p>
+      <p className="text-left text-sm font-semibold text-white/90">© 2026 Mason &amp; Helper · www.masonhelpernearby.site · <Link to="/privacy" className="underline decoration-white/50 underline-offset-4 hover:text-[var(--brand-cyan)]">{hi ? 'प्राइवेसी पॉलिसी' : 'Privacy Policy'}</Link></p>
     </footer>
     <div className="photo-credits-bar"><PhotoCredits /></div>
     {currentUser && (
