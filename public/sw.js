@@ -1,4 +1,4 @@
-const CACHE_NAME = 'masonhelper-pwa-v1';
+const CACHE_NAME = 'masonhelper-pwa-v2';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
