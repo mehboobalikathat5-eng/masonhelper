@@ -245,9 +245,29 @@ export default function PrivacyPolicy({ focusDeletion = false }: PrivacyPolicyPr
                     : 'You may sign in and remove or update your profile details and photos from the Edit Profile page (/edit-profile).'}
                 </li>
                 <li>
-                  {hi
-                    ? 'स्थायी खाता और डेटा हटाने के लिए अपने पंजीकृत ईमेल पते या मोबाइल नंबर का उल्लेख करते हुए हमारी वेबसाइट (https://www.masonhelpernearby.site) के माध्यम से अनुरोध भेजें या संपर्क करें।'
-                    : 'For permanent account and data deletion, submit a request through our website (https://www.masonhelpernearby.site) referencing your registered email address or mobile number.'}
+                  {hi ? (
+                    <>
+                      स्थायी खाता और डेटा हटाने के लिए अपने पंजीकृत ईमेल पते या मोबाइल नंबर का उल्लेख करते हुए{' '}
+                      <a
+                        href="mailto:support@masonhelpernearby.site?subject=Account%20%26%20Data%20Deletion%20Request"
+                        className="font-semibold text-[var(--brand-cyan-dark)] underline underline-offset-4 hover:text-[var(--brand-navy)]"
+                      >
+                        support@masonhelpernearby.site
+                      </a>{' '}
+                      पर ईमेल भेजें।
+                    </>
+                  ) : (
+                    <>
+                      For permanent account and data deletion, email{' '}
+                      <a
+                        href="mailto:support@masonhelpernearby.site?subject=Account%20%26%20Data%20Deletion%20Request"
+                        className="font-semibold text-[var(--brand-cyan-dark)] underline underline-offset-4 hover:text-[var(--brand-navy)]"
+                      >
+                        support@masonhelpernearby.site
+                      </a>{' '}
+                      referencing your registered email address or mobile number.
+                    </>
+                  )}
                 </li>
                 <li>
                   {hi
@@ -283,6 +303,16 @@ export default function PrivacyPolicy({ focusDeletion = false }: PrivacyPolicyPr
                   : 'We may update this Privacy Policy from time to time. Any updates will be published on this page with a revised effective date.'}
               </p>
               <p>
+                <strong className="text-[var(--brand-navy)]">
+                  {hi ? 'संपर्क ईमेल / Contact Email:' : 'Contact Email / संपर्क ईमेल:'}
+                </strong>{' '}
+                <a
+                  href="mailto:support@masonhelpernearby.site"
+                  className="font-semibold text-[var(--brand-cyan-dark)] underline underline-offset-4 hover:text-[var(--brand-navy)]"
+                >
+                  support@masonhelpernearby.site
+                </a>
+                <br />
                 <strong className="text-[var(--brand-navy)]">
                   {hi ? 'वेबसाइट / Website:' : 'Website / वेबसाइट:'}
                 </strong>{' '}
