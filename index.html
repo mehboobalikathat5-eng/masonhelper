@@ -9,10 +9,24 @@
     <meta property="og:title" content="Mason &amp; Helper — अपने पास निर्माण कामगार खोजें" />
     <meta property="og:description" content="अपने क्षेत्र के राजमिस्त्री, टाइल मिस्त्री, बेलदार और ठेकेदार खोजें।" />
     <meta name="twitter:card" content="summary" />
+    <meta name="theme-color" content="#07243d" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Mason &amp; Helper" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('/sw.js').catch(function () {});
+        });
+      }
+    </script>
   </body>
 </html>
