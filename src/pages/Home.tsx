@@ -345,7 +345,7 @@ export default function Home() {
     <main>
     <section className="hero">
         <div className="hero-copy"><p className="eyebrow">{hi ? 'काम के लिए, अपने लोग' : 'Local people for the work'}</p><h1 className="font-bold">{hi ? 'अपने पास चुनाई मिस्त्री, टाइल मिस्त्री, वेलदार और ठेकेदार खोजें।' : 'Find brick and tile masons, labourers and contractors nearby.'}</h1><p>{hi ? 'चुनाई, टाइल, प्लंबिंग और दूसरे निर्माण कामों के लिए स्थानीय हुनर खोजें।' : 'Find local skills for brickwork, tiling, plumbing and more.'}</p><a className="button button-light cta-shine" href="#search" onClick={() => window.setTimeout(() => document.getElementById('trade-select')?.focus(), 0)}>{hi ? 'खोजें' : 'Find workers'} <ArrowRight size={18} /></a></div>
-        <div className="hero-photo"><img src="/images/hero-bricklaying.webp" width="1200" height="800" alt={hi ? 'राजमिस्त्री ईंट की दीवार बना रहा है' : 'A mason carefully laying a brick wall'} /></div>
+        <div className="hero-photo hero-logo-card"><img src="/images/hero-logo.png" width="512" height="512" alt={hi ? 'Mason & Helper लोगो — मजबूत घर, उज्ज्वल भविष्य' : 'Mason & Helper logo — Strong Homes, Brighter Futures'} /></div>
       </section>
       <section className="search-section bg-[var(--samiti-section-bg)] text-foreground" aria-labelledby="samiti-heading" id="search">
         <div className="search-intro"><h2 id="samiti-heading" className="text-left text-foreground">{hi ? 'अपने पास के निर्माण कामगार खोजें।' : 'Find construction workers near you.'}</h2><p className="text-left text-sm text-foreground">{hi ? 'काम के बाद राज्य, ज़िला, पंचायत समिति और ग्राम पंचायत चुनें।' : 'After choosing a trade, select state, district, panchayat samiti and gram panchayat.'}</p></div>
