@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "site.masonhelpernearby.www.twa",
+        "sha256_cert_fingerprints": ["FC:5F:99:0B:D9:BD:96:3F:15:F5:23:0D:40:7D:E8:B7:5B:7C:C8:53:D6:88:61:43:12:53:03:CD:13:19:F0:08"]
+      }
+    }]
