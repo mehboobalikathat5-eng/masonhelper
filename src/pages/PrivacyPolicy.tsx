@@ -4,6 +4,7 @@ import { ArrowLeft, ShieldCheck, Trash2 } from 'lucide-react'
 import { useSiteLanguage } from '@/App'
 import { Brand } from '@/components/Brand'
 import { Button } from '@/components/ui/button'
+import { isAndroidApp } from '@/lib/androidApp'
 
 interface PrivacyPolicyProps {
   focusDeletion?: boolean
@@ -12,6 +13,8 @@ interface PrivacyPolicyProps {
 export default function PrivacyPolicy({ focusDeletion = false }: PrivacyPolicyProps) {
   const { language, setLanguage } = useSiteLanguage()
   const hi = language === 'hi'
+  // Gold Tick payment is not offered inside the Play Store app, so its payment details are hidden there.
+  const androidApp = isAndroidApp()
 
   useEffect(() => {
     if (focusDeletion) {
@@ -119,14 +122,16 @@ export default function PrivacyPolicy({ focusDeletion = false }: PrivacyPolicyPr
                     ? 'उपयोगकर्ताओं द्वारा कारीगर प्रोफ़ाइल पर दी गई रेटिंग और टिप्पणियाँ।'
                     : 'Ratings and comments submitted by users on worker profiles.'}
                 </li>
-                <li>
-                  <strong className="text-[var(--brand-navy)]">
-                    {hi ? 'वैकल्पिक Gold Tick भुगतान रेफ़रेंस (Optional Verification Payment Reference):' : 'Optional Verification Payment Reference:'}
-                  </strong>{' '}
-                  {hi
-                    ? 'यदि आप वैकल्पिक ₹399 Gold Tick सत्यापन खरीदते हैं, तो सत्यापन के लिए केवल भुगतान रेफ़रेंस ID / ऑर्डर विवरण सहेजा जाता है।'
-                    : 'If you purchase the optional ₹399 Gold Tick verification badge, only the payment reference ID and verification status are saved for review.'}
-                </li>
+                {!androidApp && (
+                  <li>
+                    <strong className="text-[var(--brand-navy)]">
+                      {hi ? 'वैकल्पिक Gold Tick भुगतान रेफ़रेंस (Optional Verification Payment Reference):' : 'Optional Verification Payment Reference:'}
+                    </strong>{' '}
+                    {hi
+                      ? 'यदि आप वैकल्पिक ₹399 Gold Tick सत्यापन खरीदते हैं, तो सत्यापन के लिए केवल भुगतान रेफ़रेंस ID / ऑर्डर विवरण सहेजा जाता है।'
+                      : 'If you purchase the optional ₹399 Gold Tick verification badge, only the payment reference ID and verification status are saved for review.'}
+                  </li>
+                )}
                 <li>
                   <strong className="text-[var(--brand-navy)]">
                     {hi ? 'स्थानीय भाषा सेटिंग (Local Preferences):' : 'Local Preferences:'}
@@ -153,11 +158,13 @@ export default function PrivacyPolicy({ focusDeletion = false }: PrivacyPolicyPr
                     ? 'आपका खाता बनाना, लॉगिन सत्यापित करना और आपको अपनी प्रोफ़ाइल अपडेट करने की सुविधा देना।'
                     : 'To create and manage your account, authenticate sign-ins, and let you edit your profile.'}
                 </li>
-                <li>
-                  {hi
-                    ? '₹399 Gold Tick सत्यापन अनुरोधों की समीक्षा करना और प्रोफ़ाइल पर सही बैज दिखाना।'
-                    : 'To review optional ₹399 Gold Tick verification requests and display the appropriate verification badge.'}
-                </li>
+                {!androidApp && (
+                  <li>
+                    {hi
+                      ? '₹399 Gold Tick सत्यापन अनुरोधों की समीक्षा करना और प्रोफ़ाइल पर सही बैज दिखाना।'
+                      : 'To review optional ₹399 Gold Tick verification requests and display the appropriate verification badge.'}
+                  </li>
+                )}
                 <li>
                   {hi
                     ? 'सुरक्षा बनाए रखना, धोखाधड़ी/स्पैम रोकना और सेवा की गुणवत्ता सुधारना।'
@@ -198,17 +205,19 @@ export default function PrivacyPolicy({ focusDeletion = false }: PrivacyPolicyPr
                     ? 'उपयोगकर्ता प्रमाणीकरण (Firebase Authentication), डेटाबेस (Cloud Firestore), फ़ाइल/फोटो स्टोरेज (Firebase Storage), और वेबसाइट होस्टिंग (Firebase Hosting) के लिए उपयोग किया जाता है।'
                     : 'Used for user authentication (Firebase Authentication), database storage (Cloud Firestore), photo uploads (Firebase Storage), and web hosting (Firebase Hosting).'}
                 </li>
-                <li>
-                  <strong className="text-[var(--brand-navy)]">Razorpay:</strong>{' '}
-                  {hi
-                    ? 'वैकल्पिक ₹399 Gold Tick सत्यापन भुगतान को सुरक्षित रूप से संसाधित करने के लिए उपयोग किया जाता है। हम आपके कार्ड नंबर, CVV, UPI PIN या बैंक खाते का पासवर्ड संग्रहीत नहीं करते।'
-                    : 'Used to securely process optional ₹399 Gold Tick verification payments. We do not collect or store your card numbers, CVV, UPI PIN, or banking passwords.'}
-                </li>
+                {!androidApp && (
+                  <li>
+                    <strong className="text-[var(--brand-navy)]">Razorpay:</strong>{' '}
+                    {hi
+                      ? 'वैकल्पिक ₹399 Gold Tick सत्यापन भुगतान को सुरक्षित रूप से संसाधित करने के लिए उपयोग किया जाता है। हम आपके कार्ड नंबर, CVV, UPI PIN या बैंक खाते का पासवर्ड संग्रहीत नहीं करते।'
+                      : 'Used to securely process optional ₹399 Gold Tick verification payments. We do not collect or store your card numbers, CVV, UPI PIN, or banking passwords.'}
+                  </li>
+                )}
               </ul>
               <p className="text-xs text-muted-foreground sm:text-sm">
                 {hi
-                  ? 'इन सेवाओं का डेटा उपयोग उनकी संबंधित गोपनीयता नीतियों (Google Privacy Policy और Razorpay Privacy Policy) के अधीन होता है।'
-                  : 'Data processed by these providers is also governed by their respective privacy policies (Google Privacy Policy and Razorpay Privacy Policy).'}
+                  ? `इन सेवाओं का डेटा उपयोग उनकी संबंधित गोपनीयता नीतियों (Google Privacy Policy${androidApp ? '' : ' और Razorpay Privacy Policy'}) के अधीन होता है।`
+                  : `Data processed by these providers is also governed by their respective privacy policies (Google Privacy Policy${androidApp ? '' : ' and Razorpay Privacy Policy'}).`}
               </p>
             </section>
 
