@@ -1,8 +1,11 @@
 [{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "site.masonhelpernearby.www.twa",
-        "sha256_cert_fingerprints": ["FC:5F:99:0B:D9:BD:96:3F:15:F5:23:0D:40:7D:E8:B7:5B:7C:C8:53:D6:88:61:43:12:53:03:CD:13:19:F0:08"]
-      }
-    }]
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "site.masonhelpernearby.www.twa",
+    "sha256_cert_fingerprints": [
+      "FC:5F:99:0B:D9:BD:96:3F:15:F5:23:0D:40:7D:E8:B7:5B:7C:C8:53:D6:88:61:43:12:53:03:CD:13:19:F0:08",
+      "D3:D1:81:35:15:07:24:12:FB:EF:5C:BC:B4:0B:EA:D0:7D:8E:1B:7D:35:43:DC:AD:34:01:B4:38:4B:13:33:9A"
+    ]
+  }
+}]
