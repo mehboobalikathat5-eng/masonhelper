@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
+import { isAndroidApp } from '@/lib/androidApp'
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
@@ -493,7 +494,7 @@ export default function SignIn({ language }: { language: 'hi' | 'en' }) {
                 <VerificationTick verified size="md" hi={hi} />
                 <div>
                   <p className="font-semibold text-white">{hi ? 'Gold Verified Tick' : 'Gold Verified Tick'}</p>
-                  <p className="text-xs text-white/75">{hi ? '₹399 सत्यापन से ज़्यादा भरोसा' : 'Build trust with ₹399 verification'}</p>
+                  <p className="text-xs text-white/75">{isAndroidApp() ? (hi ? 'सत्यापित प्रोफ़ाइल से ज़्यादा भरोसा' : 'Build trust with a verified profile') : hi ? '₹399 सत्यापन से ज़्यादा भरोसा' : 'Build trust with ₹399 verification'}</p>
                 </div>
               </li>
               <li className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-sm">

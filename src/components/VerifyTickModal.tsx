@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { db, getFirebaseErrorMessage } from '@/lib/firebase'
+import { isAndroidApp } from '@/lib/androidApp'
 import type { BlueTickRequest, PublicWorkerProfile } from '@/lib/workers'
 
 const RAZORPAY_SCRIPT_URL = 'https://checkout.razorpay.com/v1/checkout.js'
@@ -334,6 +335,8 @@ export function VerifyTickModal({
       setBusy(false)
     }
   }
+
+  if (isAndroidApp()) return null
 
   return (
     <div

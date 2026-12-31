@@ -17,6 +17,7 @@ import { ArrowLeft, Camera, LockKeyhole, LogOut, Pencil, Phone, Share2, Star, Tr
 import { Brand } from '@/components/Brand'
 import { VerificationTick } from '@/components/VerificationTick'
 import { VerifyTickModal } from '@/components/VerifyTickModal'
+import { isAndroidApp } from '@/lib/androidApp'
 import { Button } from '@/components/ui/button'
 import { auth, db, getFirebaseErrorMessage, storage } from '@/lib/firebase'
 import { compressImage } from '@/lib/images'
@@ -647,7 +648,7 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
                   </div>
 
                   <div className="mt-5 flex flex-wrap items-center gap-3">
-                    {!worker.blueTick && (isOwnProfile || worker.isDemo) ? (
+                    {!worker.blueTick && (isOwnProfile || worker.isDemo) && !isAndroidApp() ? (
                       <button
                         type="button"
                         onClick={() => setShowVerifyModal(true)}
@@ -664,7 +665,7 @@ export default function Profile({ language }: { language: 'hi' | 'en' }) {
                         <span className={worker.blueTick ? 'text-[#b45309]' : 'text-[var(--brand-cyan-dark)]'}>{blueTickStatusLabel}</span>
                       </span>
                     )}
-                    {!worker.blueTick && (isOwnProfile || worker.isDemo) && (
+                    {!worker.blueTick && (isOwnProfile || worker.isDemo) && !isAndroidApp() && (
                       <Button type="button" className="cta-shine min-h-10 bg-gradient-to-r from-[#07243D] to-[#007B94] text-white hover:from-[#007B94] hover:to-[#07243D]" onClick={() => setShowVerifyModal(true)}>
                         {blueTickReq?.status === 'pending'
                           ? (hi ? 'भुगतान रेफरेंस अपडेट करें' : 'Update payment ref')

@@ -1,4 +1,5 @@
 import { useId, type MouseEventHandler } from 'react'
+import { isAndroidApp } from '@/lib/androidApp'
 
 export interface VerificationTickProps {
   /** True only when the worker has purchased / been verified for the ₹399 tick. */
@@ -78,9 +79,14 @@ export function VerificationTick({
   className = '',
 }: VerificationTickProps) {
   const sizeClass = SIZE_CLASSES[size]
+  const inAndroidApp = isAndroidApp()
+  // Play Store app: no purchase prompts/prices for the paid tick.
+  if (inAndroidApp) onClick = undefined
 
   if (verified) {
-    const label = hi ? 'सत्यापित गोल्ड टिक (₹399)' : 'Verified Gold Tick (₹399)'
+    const label = inAndroidApp
+      ? (hi ? 'सत्यापित गोल्ड टिक' : 'Verified Gold Tick')
+      : hi ? 'सत्यापित गोल्ड टिक (₹399)' : 'Verified Gold Tick (₹399)'
     return (
       <span
         className={`inline-flex shrink-0 items-center justify-center ${className}`}
@@ -92,7 +98,11 @@ export function VerificationTick({
     )
   }
 
-  const label = onClick
+  const label = inAndroidApp
+    ? hi
+      ? 'अभी सत्यापित नहीं'
+      : 'Not verified yet'
+    : onClick
     ? hi
       ? 'व्हाइट टिक — ₹399 Gold/Blue Tick खरीदें'
       : 'White Tick — Buy ₹399 Gold/Blue Tick'
